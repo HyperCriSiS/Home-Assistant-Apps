@@ -53,6 +53,13 @@ class RepairWorkflowTests(unittest.TestCase):
             self.assertTrue(all("vars.APP_REPAIR" in line for line in gated))
         self.assertIn('report+="Release due: ${RELEASE_APP}', self.text)
 
+    def test_agent_accepts_releases_dispatched_by_the_gates(self):
+        steps = [step for job in self.workflow["jobs"].values() for step in job.get("steps", [])
+                 if "claude-code-action" in step.get("uses", "")]
+        self.assertTrue(steps)
+        for step in steps:
+            self.assertIn("github-actions", step["with"]["allowed_bots"].split(","))
+
     def test_each_app_has_its_own_promotion_queue(self):
         groups = [yaml.safe_load(path.read_text())["concurrency"]["group"]
                   for path in WORKFLOWS.glob("auto-promote-*.yml")]
