@@ -1,4 +1,4 @@
-FROM docker.io/triliumnext/trilium:v0.107.0
+FROM docker.io/triliumnext/trilium:v0.108.0
 
 ARG BUILD_VERSION
 ARG BUILD_ARCH
