@@ -1,5 +1,37 @@
 [
   {
+    "revision": 293,
+    "version": "v2026.11.30-dev.293",
+    "source_sha": "e8a5e61f39dddd22aaf6c7a2d6e3e747f29136cf",
+    "baseline": false,
+    "commits": [
+      {
+        "sha": "e8a5e61f39dddd22aaf6c7a2d6e3e747f29136cf",
+        "subject": "chore(mcphub): update upstream to 1.3.3 (#265)"
+      },
+      {
+        "sha": "c89aa04ba0fe1bb1bbc275a57e76fd964a7c2857",
+        "subject": "Merge remote-tracking branch 'origin/main' into dev-mcphub"
+      },
+      {
+        "sha": "fd252405f2d439764c4cd8162b2dd448b2833d41",
+        "subject": "Merge remote-tracking branch 'origin/main' into dev-mcphub"
+      },
+      {
+        "sha": "dbe3c72ed607e97a5a7624f491424b570068bd7f",
+        "subject": "Merge remote-tracking branch 'origin/main' into dev-mcphub"
+      },
+      {
+        "sha": "c254c2029117e61a1bf37ed37c63086a5447772a",
+        "subject": "Merge remote-tracking branch 'origin/main' into dev-mcphub"
+      },
+      {
+        "sha": "35b9f8557e9836d79f27c22678310a63e39a2273",
+        "subject": "Merge remote-tracking branch 'origin/main' into dev-mcphub"
+      }
+    ]
+  },
+  {
     "revision": 284,
     "version": "v2026.11.27-dev.284",
     "source_sha": "971dc0fec492d85eb4f31145f15b16a2723a3a8d",
