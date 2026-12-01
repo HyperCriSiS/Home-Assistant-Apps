@@ -78,8 +78,7 @@ class UpstreamUpdateTest(unittest.TestCase):
         self.assertEqual(updated['shelfmark'], data['shelfmark'])
         version = re.search(r'^version: "(.+)"$', (self.root / 'config.yaml').read_text(), re.M)[1]
         self.assertTrue((self.root / 'CHANGELOG.md').read_text().startswith(
-            f'# Changelog\n\n## {version}\n\n### Changed\n\n- Update CWA to v9.0.0 and Shelfmark to '
-            f'{data["shelfmark"]["version"]}.\n\n'))
+            f'# Changelog\n\n## {version}\n\n### Changed\n\n- Update CWA to v9.0.0.\n\n'))
 
     def test_unchanged_release_provenance_must_match_without_file_changes(self):
         data = upstreams.load_manifest()
