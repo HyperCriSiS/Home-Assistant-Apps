@@ -4,11 +4,7 @@
 
 ### Changed
 
-- Updated MCPHub from 1.2.6 to 1.3.0.
-- Updated MCPHub from 1.3.0 to 1.3.1.
-- Updated MCPHub from 1.3.1 to 1.3.2.
-- Updated MCPHub from 1.3.2 to 1.3.3.
-- Updated MCPHub from 1.3.3 to 1.3.4.
+- Updated MCPHub from 1.2.6 to 1.3.4.
 
 ## v2026.11.18
 
