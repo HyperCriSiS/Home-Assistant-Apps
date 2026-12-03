@@ -143,7 +143,7 @@ def patch_server_controller() -> None:
     text = SERVER_CONTROLLER_FILE.read_text(encoding="utf-8")
 
     owner_marker = """    if (currentUser.isAdmin) {
-        config.owner = config.owner || existingOwner || currentUser.username;
+        config.owner = config.owner || existing?.owner || currentUser.username;
         return;
     }
 """
@@ -152,7 +152,7 @@ def patch_server_controller() -> None:
             config.owner = 'admin';
             return;
         }
-        config.owner = config.owner || existingOwner || currentUser.username;
+        config.owner = config.owner || existing?.owner || currentUser.username;
         return;
     }
 """
