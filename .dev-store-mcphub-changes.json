@@ -1,5 +1,17 @@
 [
   {
+    "revision": 295,
+    "version": "v2026.12.02-dev.295",
+    "source_sha": "a5f9589c8009796d5ea9d7c70528cd4daff3cefa",
+    "baseline": false,
+    "commits": [
+      {
+        "sha": "a5f9589c8009796d5ea9d7c70528cd4daff3cefa",
+        "subject": "chore(mcphub): update upstream to 1.3.4 (#269)"
+      }
+    ]
+  },
+  {
     "revision": 293,
     "version": "v2026.11.30-dev.293",
     "source_sha": "e8a5e61f39dddd22aaf6c7a2d6e3e747f29136cf",
