@@ -61,7 +61,8 @@ jobs:
       github.event.workflow_run.head_repository.full_name == github.repository &&
       github.event.workflow_run.run_attempt == 1 &&
       (github.event.workflow_run.head_branch == 'main' ||
-       contains(fromJSON('["dev-trilium", "dev-mcphub", "dev-calibre", "dev-inbox-zero"]'), github.event.workflow_run.head_branch) ||
+       contains(fromJSON('["dev-trilium", "dev-mcphub", "dev-calibre", "dev-inbox-zero"]'),
+                github.event.workflow_run.head_branch) ||
        startsWith(github.event.workflow_run.head_branch, 'automation/'))))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
