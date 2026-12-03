@@ -279,6 +279,12 @@ def hold(repository: str, number: int, reason: str) -> None:
     gh("pr", "comment", str(number), "--repo", repository, "--body",
        f"Automated merge stopped: {reason}\n\nRemove the `{HOLD}` label after fixing it "
        "to let the automation continue.")
+    # Runs started with GITHUB_TOKEN raise no workflow_run event and the hourly
+    # schedule is often delayed, so ask the repair agent directly.
+    try:
+        gh("workflow", "run", "repair-app-updates.yml", "--repo", repository, "--ref", "main")
+    except subprocess.CalledProcessError as error:
+        print(f"::warning::Repair agent not started for PR #{number}: {error.stderr or error}")
 
 
 def process(repository: str, pr: dict, kind: Kind, version: str, now: float) -> str:
