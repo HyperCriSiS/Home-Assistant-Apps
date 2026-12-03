@@ -2,7 +2,7 @@
 """Fail-closed gates for promoting bot-only Trilium updates from dev-trilium to main.
 
 Only Trilium version bumps produced by the trusted Update Trilium workflow may
-be promoted automatically, 36 hours after the newest one reached dev-trilium.
+be promoted automatically, 3 hours after the newest one reached dev-trilium.
 Anything else on dev-trilium keeps the manual release pull request flow.
 
 Invoked only by the trusted main-branch workflow. Never execute this helper
@@ -30,8 +30,8 @@ Skip, api, ci_state, gh, git, show, wait_for = (
 
 DEV, MAIN, APP = "dev-trilium", "main", "TriliumNext Notes"
 HOUR = 3600
-RELEASE_AGE = 48 * HOUR  # minimum age of a new Trilium release
-SOAK = 36 * HOUR  # newest update must have been on dev-trilium this long
+RELEASE_AGE = 0  # minimum age of a new Trilium release
+SOAK = 3 * HOUR  # newest update must have been on dev-trilium this long
 WORKFLOW = "validate.yml"
 TITLE = "release(trilium): automated update release"
 ALLOWED_FILES = frozenset({
@@ -71,8 +71,6 @@ def check_content(stable: dict[str, str], candidate: dict[str, str]) -> tuple[st
         raise ValueError("Trilium version must increase")
     if as_tuple(new["wrapper"]) <= as_tuple(old["wrapper"]):
         raise ValueError("App version must increase")
-    if as_tuple(new["upstream"])[0] != as_tuple(old["upstream"])[0]:
-        raise Skip(f"Major Trilium update {old['upstream']} -> {new['upstream']} needs a manual release")
 
     for path in sorted(ALLOWED_FILES - {f"{APP}/CHANGELOG.md"}):
         expected = stable[path]
@@ -161,7 +159,7 @@ def merge(repository: str, main_sha: str, dev_sha: str, upstream: str) -> str:
     if pr is None:
         url = gh("pr", "create", "--repo", repository, "--base", MAIN, "--head", DEV,
                  "--title", TITLE, "--body",
-                 f"Bot-only Trilium update to {upstream}, merged automatically 36 hours after it "
+                 f"Bot-only Trilium update to {upstream}, merged automatically 3 hours after it "
                  "reached dev-trilium once all gates pass. Label: hold stops it.")
         pr = api(f"repos/{repository}/pulls/{url.rstrip('/').rsplit('/', 1)[-1]}")
         if pr.get("head", {}).get("sha") != dev_sha:

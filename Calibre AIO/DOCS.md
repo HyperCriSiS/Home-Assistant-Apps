@@ -1,8 +1,8 @@
 # Calibre AIO documentation
 
-[Deutsch](DOCS.de.md) | English
+English | [Deutsch](https://github.com/HyperCriSiS/Home-Assistant-Apps/blob/main/Calibre%20AIO/DOCS.de.md)
 
-## Getting started
+## 🚀 Getting started
 
 Open Calibre AIO inside Home Assistant. On first use with no configured app
 administrator, your signed-in HA administrator is adopted automatically and
@@ -26,7 +26,7 @@ or download. A shared Calibre library is visible according to CWA's content
 restrictions; this is not a private library per user. CWA administrators share
 the selected CWA admin account. Shelfmark keeps separate HA identities.
 
-## App options
+## ⚙️ App options
 
 All options with their defaults:
 
@@ -35,6 +35,7 @@ library_theme: modern
 start_page: library
 library_dir: calibre-aio/library
 ingest_dir: calibre-aio/ingest
+processed_dir: calibre-aio/processed
 network_share_mode: false
 shelfmark:
   external_bypass_url: ""
@@ -64,11 +65,30 @@ Library path relative to `/share`. The value must be a
 relative path without `.` or `..` segments; an empty or absolute value stops
 the app from starting.
 
+The library is never part of this App's backup, and no App option can change
+that: Home Assistant backs up `/share` only through the **Share** folder of a
+backup, which covers the shared folder of all Apps together. Tick **Share** to
+include the library, or back it up by other means. See
+[Persistence and backups](https://github.com/HyperCriSiS/Home-Assistant-Apps/blob/main/Calibre%20AIO/DOCS.md#-persistence-and-backups).
+
 ### `ingest_dir`
 
 Completed-book handoff path relative to `/share`, with the
 same rules. It must not be the library folder, lie inside it or contain it,
 and should not be another app's active download directory.
+
+### `processed_dir`
+
+Path relative to `/share` for CWA's safety copies of processed books, with the
+same rules. CWA keeps the original of every imported, converted or EPUB-fixed
+book there, plus failed imports and books removed while resolving duplicates.
+It must not be the library or ingest folder, lie inside one or contain one;
+otherwise the App logs a warning and keeps the copies in its private folder,
+where they are not backed up.
+The App links CWA's `/config/processed_books` to this folder; copies kept in
+the private App folder by earlier versions move there on the next start.
+Disable CWA's automatic import and conversion backups in CWA Settings if you
+do not want these copies.
 
 ### `network_share_mode`
 
@@ -121,7 +141,7 @@ still prevents new authenticated ingress sessions. A CWA/Shelfmark cookie,
 API key, display name or supplied group header cannot replace the HA identity.
 Readers do not see the administrator-only Shelfmark setup wizard.
 
-## Downloads and library handoff
+## 📥 Downloads and library handoff
 
 Use the **+** menu in the library to upload files or choose **Add folder …**.
 Folder selection includes supported ebook files in subfolders; unrelated file
@@ -146,30 +166,33 @@ them to an e-reader; Shelfmark imports do not populate this overview.
 Audiobooks go to separate `/data/shelfmark-audiobooks` storage; CWA is not an
 audiobook library server. No Audiobookshelf integration is bundled.
 
-## Persistence and backups
+## 💾 Persistence and backups
 
 | Data | Container path |
 | --- | --- |
 | CWA state and account bindings | `/data/config` (via `/config`) |
-| CWA copies of imported and fixed books (not backed up) | `/data/config/processed_books` |
+| CWA cover thumbnails (not backed up) | `/data/config/thumbnails` |
 | Shelfmark settings, accounts and secrets | `/data/shelfmark` |
+| Shelfmark cover cache of search results (not backed up) | `/data/shelfmark/covers` |
 | Shelfmark staging and logs (not backed up) | `/data/shelfmark-staging`, `/data/shelfmark-logs` |
 | Shelfmark audiobooks | `/data/shelfmark-audiobooks` |
 | Ebook library | `/share/<library_dir>` |
 | Completed-book handoff | `/share/<ingest_dir>` |
+| CWA safety copies of processed books | `/share/<processed_dir>` (via `/config/processed_books`) |
 
 > [!WARNING]
 > An HA backup of this App contains only the private `/data` folder: CWA state,
-> Shelfmark settings and audiobooks. The ebook library and the ingest folder
-> live under `/share` and are **never part of the App backup**. They are covered
-> by the **Share** folder of an HA backup: tick **Share** to include the
-> library, untick it when you back up the library by other means.
+> Shelfmark settings and audiobooks. Every book file lives under `/share`: the
+> library, the ingest folder and CWA's safety copies. They are **never part of
+> the App backup** and are covered by the **Share** folder of an HA backup:
+> tick **Share** to include them, untick it when you back them up by other means.
 
-Shelfmark's download staging and logs are transient and excluded from the
-App backup, as is CWA's `processed_books` folder: it holds zipped copies of
-imported, converted and fixed books that already sit in the library, and it
-can grow to several gigabytes. Disable CWA's automatic import and conversion
-backups in CWA Settings if you do not want these copies at all. This app has a distinct slug
+The App backup also skips what is rebuilt or not needed after a restore: CWA's
+cover thumbnails (regenerated from the library covers on first view and by the
+nightly thumbnail task), Shelfmark's cover cache of search results (up to
+500 MB by default, downloaded again on the next search), caches, logs,
+temporary conversion files, runtime markers and Shelfmark's download staging.
+This app has a distinct slug
 and does not adopt the private databases of the previous CWA test installation.
 Test with the default separate folders before copying existing library data.
 
@@ -178,7 +201,7 @@ No backend ports are published. CWA binds `127.0.0.1:8083`, Shelfmark
 CWA OAuth, Magic Links, Kobo and KOReader auth endpoints remain blocked under
 SSO. Standalone external reader sync is outside the initial AIO scope.
 
-## Troubleshooting
+## 🩺 Troubleshooting
 
 If Shelfmark reports a completed download but the book is missing from the
 library, check the subsequent CWA ingest log. `apsw.ReadOnlyError: attempt to
@@ -208,10 +231,10 @@ start continues without internet access; a related warning in the log is
 harmless. This App updates CWA only through its own releases.
 
 Upstream versions are listed in `upstream.json`. All upgrades should use the
-manifest/update workflow described in [UPDATING.md](UPDATING.md), with a backup
+manifest/update workflow described in [UPDATING.md](https://github.com/HyperCriSiS/Home-Assistant-Apps/blob/main/Calibre%20AIO/UPDATING.md), with a backup
 before a real installation is upgraded.
 
-## Languages and development builds
+## 🧪 Languages and development builds
 
 HA displays option labels in your profile language (German or English). AIO
 navigation and setup use HA's language, with the browser language as fallback.
@@ -225,7 +248,7 @@ step after testing. Its default library and import folders are separate from
 the stable app. Do not point simultaneously running installations at the same
 library or import folder.
 
-## Installation images
+## 💿 Installation images
 
 Home Assistant pulls the versioned GHCR image for its architecture. GitHub Actions
 builds and tests both images before a Dev update is advertised. Initial downloads

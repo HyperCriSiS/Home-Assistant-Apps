@@ -1,4 +1,4 @@
-"""Regression checks for the 12-hour development merge of bot update PRs."""
+"""Regression checks for the immediate development merge of bot update PRs."""
 import importlib.util
 import os
 import subprocess
@@ -29,6 +29,30 @@ def pr(branch, base, **overrides):
     }
     data.update(overrides)
     return data
+
+
+class HoldTests(unittest.TestCase):
+    def test_hold_requests_the_repair_agent(self):
+        calls = []
+        original = mod.gh
+        mod.gh = lambda *arguments: calls.append(arguments) or ""
+        try:
+            mod.hold(REPO, 5, "validation failed")
+        finally:
+            mod.gh = original
+        self.assertIn(("workflow", "run", "repair-app-updates.yml", "--repo", REPO, "--ref", "main"), calls)
+
+    def test_failed_repair_dispatch_does_not_stop_the_run(self):
+        def gh(*arguments):
+            if arguments[:2] == ("workflow", "run"):
+                raise subprocess.CalledProcessError(1, "gh", stderr="boom")
+            return ""
+        original = mod.gh
+        mod.gh = gh
+        try:
+            mod.hold(REPO, 5, "validation failed")
+        finally:
+            mod.gh = original
 
 
 class ClassifyTests(unittest.TestCase):
@@ -95,9 +119,8 @@ class ClassifyTests(unittest.TestCase):
 
 
 class DecisionTests(unittest.TestCase):
-    def test_twelve_hour_delay(self):
-        self.assertEqual(mod.decide(behind=False, tree_matches=True, ci="success", age=11.9 * HOUR), "wait")
-        self.assertEqual(mod.decide(behind=False, tree_matches=True, ci="success", age=12 * HOUR), "merge")
+    def test_validated_update_merges_at_once(self):
+        self.assertEqual(mod.decide(behind=False, tree_matches=True, ci="success", age=0), "merge")
 
     def test_fail_closed(self):
         self.assertEqual(mod.decide(behind=False, tree_matches=False, ci="success", age=99 * HOUR), "hold")

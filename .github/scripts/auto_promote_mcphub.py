@@ -23,9 +23,9 @@ from urllib.parse import quote
 DEV, MAIN, RELEASE = "dev-mcphub", "main", "release/mcphub-candidate"
 BOT = "github-actions[bot]"
 HOUR = 3600
-RELEASE_AGE = 48 * HOUR  # minimum age of a new upstream or tunnel-client release
-SOAK = 36 * HOUR  # newest update must have been on the development store this long
-COOLDOWN = 24 * HOUR  # minimum distance to the previous stable MCPHub release
+RELEASE_AGE = 0  # a stable upstream or tunnel-client release qualifies at once
+SOAK = 3 * HOUR  # newest update must have been on the development store this long
+COOLDOWN = 0  # no minimum distance to the previous stable MCPHub release
 ALLOWED_FILES = frozenset({
     "MCPHub/CHANGELOG.md",
     "MCPHub/Dockerfile",
@@ -113,10 +113,6 @@ def check_content(stable: dict[str, str], candidate: dict[str, str]) -> dict[str
     if as_tuple(new["wrapper"].split("-")[0]) < as_tuple(old["wrapper"].split("-")[0]) or \
             new["wrapper"] == old["wrapper"]:
         raise ValueError("App version must increase")
-    for name in ("upstream", "tunnel"):
-        if as_tuple(new[name])[0] != as_tuple(old[name])[0]:
-            raise Skip(f"Major {name} update {old[name]} -> {new[name]} needs a manual release")
-
     for path in sorted(ALLOWED_FILES - {"MCPHub/CHANGELOG.md"}):
         expected = stable[path]
         for key in ("upstream", "tunnel", "wrapper"):
@@ -250,12 +246,13 @@ def ci_state(repository: str, workflow: str, predicate) -> str:
 
 
 def validated(sha: str, branch: str):
-    # Only the run triggered by the push to the development branch counts. The
-    # release pull request starts a second run for the same commit that waits
-    # for manual approval and would otherwise shadow the green push run.
+    # Only runs started by a push to the development branch or by an explicit
+    # dispatch on it count (the base sync dispatches one after merging main).
+    # The release pull request starts a second run for the same commit that
+    # waits for manual approval and would otherwise shadow the green run.
     return lambda r: (
         r.get("head_sha") == sha and r.get("head_branch") == branch
-        and r.get("event") == "push"
+        and r.get("event") in ("push", "workflow_dispatch")
         and r.get("head_repository", {}).get("full_name") == os.environ.get("GITHUB_REPOSITORY")
     )
 

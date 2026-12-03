@@ -9,7 +9,7 @@ name: Auto-promote MCPHub updates
 
 on:
   schedule:
-    - cron: "43 */3 * * *"
+    - cron: "43 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -19,7 +19,9 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: promote-app-development-main
+  # One group per App: a long release of one App never cancels the hourly
+  # gate of another (GitHub keeps only one pending run per group).
+  group: promote-mcphub-main
   cancel-in-progress: false
 
 jobs:
@@ -57,9 +59,17 @@ jobs:
           DEV_SHA: ${{ steps.gate.outputs.dev_sha }}
         run: gh workflow run haos-qemu-mcphub.yml --repo "$GITHUB_REPOSITORY" --ref main -f sha="$DEV_SHA"
 
+      # The release itself is prepared and merged by the release agent
+      # (repair-app-updates.yml). APP_REPAIR=false falls back to the merge below.
+      - name: Hand the release to the release agent
+        if: steps.gate.outputs.action == 'promote' && vars.APP_REPAIR != 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run repair-app-updates.yml --repo "$GITHUB_REPOSITORY" --ref main -f app=mcphub
+
       - name: Prepare release candidate
         id: candidate
-        if: steps.gate.outputs.action == 'promote'
+        if: steps.gate.outputs.action == 'promote' && vars.APP_REPAIR == 'false'
         env:
           DEV_SHA: ${{ steps.gate.outputs.dev_sha }}
         run: |

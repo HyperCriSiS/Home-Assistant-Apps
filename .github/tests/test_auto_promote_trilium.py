@@ -59,10 +59,9 @@ class ContentTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "App version"):
             mod.check_content(STABLE, same)
 
-    def test_major_update_stays_manual(self):
+    def test_major_update_is_automatic(self):
         files = {name: text.replace("v0.106.2", "v1.0.0") for name, text in bumped().items()}
-        with self.assertRaisesRegex(mod.Skip, "Major"):
-            mod.check_content(STABLE, files)
+        mod.check_content(STABLE, files)
 
     def test_minor_update_is_automatic(self):
         files = {name: text.replace("v0.106.2", "v0.107.0") for name, text in bumped().items()}
@@ -90,9 +89,9 @@ class GateTests(unittest.TestCase):
             self.run_gate({"validate.yml": "failed"})
         self.assertEqual(self.run_gate({"validate.yml": "success"})["action"], "promote")
 
-    def test_soak_of_48_hours(self):
-        with self.assertRaisesRegex(mod.Skip, "36 hours"):
-            self.run_gate({"validate.yml": "success"}, newest=NOW - 35 * 3600)
+    def test_soak_of_3_hours(self):
+        with self.assertRaisesRegex(mod.Skip, "3 hours"):
+            self.run_gate({"validate.yml": "success"}, newest=NOW - 2.9 * 3600)
 
     def test_haos_gate_keeps_release_manual(self):
         with self.assertRaisesRegex(mod.Skip, "HAOS"):

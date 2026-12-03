@@ -10,7 +10,8 @@ dev-calibre / dev-inbox-zero only when all of the following hold:
 * its HEAD tree is exactly what the trusted updater on main produces from the
   current development branch (no other file or byte may differ);
 * the full App validation passed for that exact HEAD commit;
-* the PR has been open for at least DELAY.
+* the PR has been open for at least DELAY (none: upstream age and the soak
+  before the release to main are checked by the auto-promote gates).
 
 A PR that fell behind its base is regenerated from the current base with the
 original PR date and validated again. Merging stays fail-closed: anything
@@ -36,7 +37,7 @@ from typing import NamedTuple
 from urllib.parse import quote
 
 HOUR = 3600
-DELAY = 12 * HOUR  # minimum time an update PR stays open before it reaches dev
+DELAY = 0  # a validated update PR reaches dev at once
 BOT = "github-actions[bot]"
 HOLD = "hold"
 SCRIPTS = Path(__file__).resolve().parent
@@ -278,6 +279,12 @@ def hold(repository: str, number: int, reason: str) -> None:
     gh("pr", "comment", str(number), "--repo", repository, "--body",
        f"Automated merge stopped: {reason}\n\nRemove the `{HOLD}` label after fixing it "
        "to let the automation continue.")
+    # Runs started with GITHUB_TOKEN raise no workflow_run event and the hourly
+    # schedule is often delayed, so ask the repair agent directly.
+    try:
+        gh("workflow", "run", "repair-app-updates.yml", "--repo", repository, "--ref", "main")
+    except subprocess.CalledProcessError as error:
+        print(f"::warning::Repair agent not started for PR #{number}: {error.stderr or error}")
 
 
 def process(repository: str, pr: dict, kind: Kind, version: str, now: float) -> str:

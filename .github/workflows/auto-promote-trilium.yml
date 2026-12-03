@@ -3,7 +3,7 @@ name: Auto-promote Trilium updates
 
 # Promotes dev-trilium to main only when it contains nothing but automated
 # Trilium version bumps that passed every gate in
-# .github/scripts/auto_promote_trilium.py, 36 hours after the newest one
+# .github/scripts/auto_promote_trilium.py, 3 hours after the newest one
 # reached dev-trilium. Everything else stays manual.
 # main installs prebuilt images, so both release tags are built, tested and
 # published from the gated commit before the merge; a missing tag stops it.
@@ -12,7 +12,7 @@ name: Auto-promote Trilium updates
 
 on:
   schedule:
-    - cron: "13 */3 * * *"
+    - cron: "53 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -23,7 +23,9 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: promote-app-development-main
+  # One group per App: a long release of one App never cancels the hourly
+  # gate of another (GitHub keeps only one pending run per group).
+  group: promote-trilium-main
   cancel-in-progress: false
 
 jobs:
@@ -61,10 +63,18 @@ jobs:
         if: steps.gate.outputs.action == 'validate'
         run: gh workflow run validate.yml --repo "$GITHUB_REPOSITORY" --ref dev-trilium
 
+      # The release itself is prepared and merged by the release agent
+      # (repair-app-updates.yml). APP_REPAIR=false falls back to the merge below.
+      - name: Hand the release to the release agent
+        if: steps.gate.outputs.action == 'promote' && vars.APP_REPAIR != 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run repair-app-updates.yml --repo "$GITHUB_REPOSITORY" --ref main -f app=trilium
+
   images:
     name: Publish tested release images from dev-trilium
     needs: gate
-    if: needs.gate.outputs.action == 'promote'
+    if: needs.gate.outputs.action == 'promote' && vars.APP_REPAIR == 'false'
     uses: ./.github/workflows/publish-trilium-images.yml
     with:
       source_ref: dev-trilium
@@ -75,7 +85,7 @@ jobs:
   promote:
     name: Merge the exact gated Trilium commit
     needs: [gate, images]
-    if: needs.gate.outputs.action == 'promote'
+    if: needs.gate.outputs.action == 'promote' && vars.APP_REPAIR == 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 100
     env:

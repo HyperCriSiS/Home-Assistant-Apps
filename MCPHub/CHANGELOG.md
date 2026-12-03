@@ -1,5 +1,34 @@
 # Changelog
 
+## v2026.12.02
+
+### Changed
+
+- Updated MCPHub from 1.2.6 to 1.3.4.
+
+## v2026.11.18
+
+### Changed
+
+- Updated MCPHub from 1.2.2 to 1.2.3.
+- Updated MCPHub from 1.2.3 to 1.2.4.
+- Updated bundled OpenAI tunnel-client v0.0.20 to v0.0.21.
+- Updated MCPHub from 1.2.4 to 1.2.5.
+- Updated MCPHub from 1.2.5 to 1.2.6.
+
+## v2026.11.10-2
+
+### Fixed
+
+- The managed Home Assistant MCP servers are pinged once a minute instead of every five seconds, which flooded the `ha-mcp` access log with a `POST /mcp` line every five seconds.
+- README and DOCS links open the GitHub documents instead of reloading the App page in Home Assistant.
+
+## v2026.11.10
+
+### Security
+
+- MCP servers started by MCPHub and the OpenAI tunnel client no longer inherit the Home Assistant Supervisor token or the MCPHub signing and Ingress secrets. A server you added yourself that relied on the inherited `SUPERVISOR_TOKEN`, or that uses `${SUPERVISOR_TOKEN}` or `${JWT_SECRET}` in its URL, headers, arguments or environment, now needs its own Home Assistant token in its server configuration; the placeholder otherwise expands to an empty value. The managed Home Assistant MCP servers are not affected.
+
 ## v2026.11.07-1
 
 ### Changed

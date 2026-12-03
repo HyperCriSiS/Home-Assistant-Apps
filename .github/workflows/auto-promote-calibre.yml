@@ -2,7 +2,7 @@ name: Auto-promote Calibre AIO updates
 
 # Promotes dev-calibre to main only when it contains nothing but automated
 # CWA/Shelfmark pin updates that passed every gate in
-# .github/scripts/auto_promote_calibre.py, 36 hours after the newest one
+# .github/scripts/auto_promote_calibre.py, 3 hours after the newest one
 # reached dev-calibre. Everything else stays manual.
 # main installs prebuilt images, so both release tags are built, tested and
 # published from the gated commit before the merge; a missing tag stops it.
@@ -11,7 +11,7 @@ name: Auto-promote Calibre AIO updates
 
 on:
   schedule:
-    - cron: "43 */3 * * *"
+    - cron: "48 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -22,7 +22,9 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: promote-app-development-main
+  # One group per App: a long release of one App never cancels the hourly
+  # gate of another (GitHub keeps only one pending run per group).
+  group: promote-calibre-main
   cancel-in-progress: false
 
 jobs:
@@ -58,10 +60,18 @@ jobs:
         if: steps.gate.outputs.action == 'validate'
         run: gh workflow run validate-calibre-aio.yml --repo "$GITHUB_REPOSITORY" --ref dev-calibre
 
+      # The release itself is prepared and merged by the release agent
+      # (repair-app-updates.yml). APP_REPAIR=false falls back to the merge below.
+      - name: Hand the release to the release agent
+        if: steps.gate.outputs.action == 'promote' && vars.APP_REPAIR != 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run repair-app-updates.yml --repo "$GITHUB_REPOSITORY" --ref main -f app=calibre
+
   images:
     name: Publish tested release images from dev-calibre
     needs: gate
-    if: needs.gate.outputs.action == 'promote'
+    if: needs.gate.outputs.action == 'promote' && vars.APP_REPAIR == 'false'
     uses: ./.github/workflows/publish-calibre-images.yml
     with:
       source_ref: dev-calibre
@@ -72,7 +82,7 @@ jobs:
   promote:
     name: Merge the exact gated Calibre AIO commit
     needs: [gate, images]
-    if: needs.gate.outputs.action == 'promote'
+    if: needs.gate.outputs.action == 'promote' && vars.APP_REPAIR == 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 100
     env:

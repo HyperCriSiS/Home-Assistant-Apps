@@ -74,10 +74,9 @@ class ContentTests(unittest.TestCase):
             with self.subTest(text=text[:60]), self.assertRaises(ValueError):
                 mod.check_content(STABLE, bumped(**{"MCPHub/CHANGELOG.md": text}))
 
-    def test_major_update_stays_manual(self):
+    def test_major_update_is_automatic(self):
         files = {name: text.replace("1.1.8", "2.0.0") for name, text in bumped().items()}
-        with self.assertRaisesRegex(mod.Skip, "Major upstream"):
-            mod.check_content(STABLE, files)
+        mod.check_content(STABLE, files)
 
     def test_minor_update_is_automatic(self):
         files = {name: text.replace("1.1.8", "1.2.0") for name, text in bumped().items()}
@@ -95,8 +94,8 @@ class ReleaseTests(unittest.TestCase):
     def test_release_age_and_stability(self):
         old = {"draft": False, "prerelease": False, "published_at": iso(NOW - 49 * 3600)}
         mod.check_release(old, NOW, "x")
-        with self.assertRaises(mod.Skip):
-            mod.check_release({**old, "published_at": iso(NOW - 47 * 3600)}, NOW, "x")
+        # A stable release qualifies at once; the 3 hour soak on dev is the wait.
+        mod.check_release({**old, "published_at": iso(NOW)}, NOW, "x")
         for change in ({"prerelease": True}, {"draft": True}, {"published_at": None}):
             with self.subTest(change=change), self.assertRaises((ValueError, mod.Skip)):
                 mod.check_release({**old, **change}, NOW, "x")
@@ -156,6 +155,38 @@ class CiTests(unittest.TestCase):
         with patch.dict(os.environ, {"GITHUB_REPOSITORY": REPO}), \
              patch.object(mod, "api", return_value={"workflow_runs": [waiting, push]}):
             self.assertEqual(mod.ci_state(REPO, "w", mod.validated("s", "dev-mcphub")), "success")
+
+    def test_validated_accepts_the_dispatched_run_after_a_base_sync(self):
+        base = {"head_sha": "s", "head_branch": "dev-mcphub",
+                "head_repository": {"full_name": REPO}, "status": "completed"}
+        dispatched = {**base, "event": "workflow_dispatch", "conclusion": "success",
+                      "created_at": "2026-01-01T00:00:00Z"}
+        waiting = {**base, "event": "pull_request", "conclusion": "action_required",
+                   "created_at": "2026-01-01T01:00:00Z"}
+        with patch.dict(os.environ, {"GITHUB_REPOSITORY": REPO}), \
+             patch.object(mod, "api", return_value={"workflow_runs": [waiting, dispatched]}):
+            self.assertEqual(mod.ci_state(REPO, "w", mod.validated("s", "dev-mcphub")), "success")
+
+    def test_base_sync_validates_every_merged_development_head(self):
+        import yaml
+        workflow = yaml.safe_load((Path(__file__).resolve().parents[2] / ".github/workflows/sync-dev-bases.yml").read_text())
+        script = next(step["run"] for step in workflow["jobs"]["sync"]["steps"]
+                      if step["name"] == "Sync app development branches")
+        for branch, name in (("dev-trilium", "validate.yml"), ("dev-mcphub", "validate-mcphub.yml"),
+                             ("dev-calibre", "validate-calibre-aio.yml"),
+                             ("dev-inbox-zero", "validate-inbox-zero.yml")):
+            self.assertIn(f"{branch}) workflow={name}", script)
+            self.assertIn(branch, script.split("for branch in", 1)[1].split("\n", 1)[0])
+        self.assertIn('gh workflow run "${workflow}" --ref "${branch}"', script)
+
+    def test_release_gates_count_push_and_dispatch_runs_only(self):
+        text = (Path(__file__).resolve().parents[2] / ".github/workflows/promote.yml").read_text()
+        self.assertNotIn("--event push", text)
+        self.assertEqual(text.count('select(.event == "push" or .event == "workflow_dispatch")'), 4)
+        # A shell line continuation must end its line; an option after it is
+        # passed to gh as a stray argument and the gate fails with usage text.
+        import re
+        self.assertIsNone(re.search(r"\\ +--", text))
 
     def test_latest_run_decides(self):
         runs = [
