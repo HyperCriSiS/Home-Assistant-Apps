@@ -31,6 +31,18 @@ def pr(branch, base, **overrides):
     return data
 
 
+class HoldTests(unittest.TestCase):
+    def test_hold_requests_the_repair_agent(self):
+        calls = []
+        original = mod.gh
+        mod.gh = lambda *arguments: calls.append(arguments) or ""
+        try:
+            mod.hold(REPO, 5, "validation failed")
+        finally:
+            mod.gh = original
+        self.assertIn(("workflow", "run", "repair-app-updates.yml", "--repo", REPO, "--ref", "main"), calls)
+
+
 class ClassifyTests(unittest.TestCase):
     def test_known_update_branches(self):
         cases = {

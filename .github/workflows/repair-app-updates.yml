@@ -19,6 +19,9 @@ on:
       - Validate Trilium
       - Validate MCPHub
       - Validate Calibre AIO
+      - Update Inbox Zero
+      - Validate Inbox Zero
+      - Auto-promote Inbox Zero updates
       - Merge due App updates
       - Auto-promote Trilium updates
       - Auto-promote MCPHub updates
@@ -58,7 +61,7 @@ jobs:
       github.event.workflow_run.head_repository.full_name == github.repository &&
       github.event.workflow_run.run_attempt == 1 &&
       (github.event.workflow_run.head_branch == 'main' ||
-       contains(fromJSON('["dev-trilium", "dev-mcphub", "dev-calibre"]'), github.event.workflow_run.head_branch) ||
+       contains(fromJSON('["dev-trilium", "dev-mcphub", "dev-calibre", "dev-inbox-zero"]'), github.event.workflow_run.head_branch) ||
        startsWith(github.event.workflow_run.head_branch, 'automation/'))))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -123,7 +126,7 @@ jobs:
             --json number,headRefName,headRepositoryOwner,baseRefName,updatedAt,labels,url \
             --jq "[.[] | select(.headRefName | startswith(\"automation/\"))
                    | select(.headRepositoryOwner.login == \"${GITHUB_REPOSITORY_OWNER}\")
-                   | select(.baseRefName | IN(\"dev-trilium\", \"dev-mcphub\", \"dev-calibre\"))
+                   | select(.baseRefName | IN(\"dev-trilium\", \"dev-mcphub\", \"dev-calibre\", \"dev-inbox-zero\"))
                    | {number, url, updatedAt, base: .baseRefName,
                       held: ([.labels[].name] | index(\"hold\") != null)}
                    | select(.held or .updatedAt < \"${cutoff}\")]
@@ -205,8 +208,8 @@ jobs:
             4. Before merging the release PR, all of these must hold for its exact
                head commit, otherwise do not merge:
                - The App validation passed on the PR head branch. Dispatch it
-                 yourself (validate.yml, validate-mcphub.yml or
-                 validate-calibre-aio.yml with --ref <head branch>), since the PR got
+                 yourself (validate.yml, validate-mcphub.yml, validate-calibre-aio.yml
+                 or validate-inbox-zero.yml with --ref <head branch>), since the PR got
                  no checks. For MCPHub this run also publishes the release image.
                - MCPHub only: haos-qemu-mcphub.yml passed for the head commit
                  (gh workflow run haos-qemu-mcphub.yml --ref main -f sha=<head sha>).
