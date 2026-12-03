@@ -10,6 +10,7 @@ readonly WEB_URL="http://127.0.0.1:3000"
 readonly JOBS="
 900 0 /api/cron/scheduled-actions
 900 0 /api/cron/automation-jobs
+600 0 /api/cron/bulk-inbox-action-recovery
 3600 0 /api/follow-up-reminders
 1800 0 /api/resend/digest/all
 900 0 /api/meeting-briefs
