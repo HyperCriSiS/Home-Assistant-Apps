@@ -42,6 +42,18 @@ class HoldTests(unittest.TestCase):
             mod.gh = original
         self.assertIn(("workflow", "run", "repair-app-updates.yml", "--repo", REPO, "--ref", "main"), calls)
 
+    def test_failed_repair_dispatch_does_not_stop_the_run(self):
+        def gh(*arguments):
+            if arguments[:2] == ("workflow", "run"):
+                raise subprocess.CalledProcessError(1, "gh", stderr="boom")
+            return ""
+        original = mod.gh
+        mod.gh = gh
+        try:
+            mod.hold(REPO, 5, "validation failed")
+        finally:
+            mod.gh = original
+
 
 class ClassifyTests(unittest.TestCase):
     def test_known_update_branches(self):
