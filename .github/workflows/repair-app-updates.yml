@@ -19,6 +19,9 @@ on:
       - Validate Trilium
       - Validate MCPHub
       - Validate Calibre AIO
+      - Update Inbox Zero
+      - Validate Inbox Zero
+      - Auto-promote Inbox Zero updates
       - Merge due App updates
       - Auto-promote Trilium updates
       - Auto-promote MCPHub updates
@@ -58,7 +61,8 @@ jobs:
       github.event.workflow_run.head_repository.full_name == github.repository &&
       github.event.workflow_run.run_attempt == 1 &&
       (github.event.workflow_run.head_branch == 'main' ||
-       contains(fromJSON('["dev-trilium", "dev-mcphub", "dev-calibre"]'), github.event.workflow_run.head_branch) ||
+       contains(fromJSON('["dev-trilium", "dev-mcphub", "dev-calibre", "dev-inbox-zero"]'),
+                github.event.workflow_run.head_branch) ||
        startsWith(github.event.workflow_run.head_branch, 'automation/'))))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -123,7 +127,7 @@ jobs:
             --json number,headRefName,headRepositoryOwner,baseRefName,updatedAt,labels,url \
             --jq "[.[] | select(.headRefName | startswith(\"automation/\"))
                    | select(.headRepositoryOwner.login == \"${GITHUB_REPOSITORY_OWNER}\")
-                   | select(.baseRefName | IN(\"dev-trilium\", \"dev-mcphub\", \"dev-calibre\"))
+                   | select(.baseRefName | IN(\"dev-trilium\", \"dev-mcphub\", \"dev-calibre\", \"dev-inbox-zero\"))
                    | {number, url, updatedAt, base: .baseRefName,
                       held: ([.labels[].name] | index(\"hold\") != null)}
                    | select(.held or .updatedAt < \"${cutoff}\")]
@@ -233,6 +237,15 @@ jobs:
                by a person.
             4. A fix merged into dev-<app> is released by a later "Release due" run
                once it has been on dev-<app> for 4 hours.
+
+            Inbox Zero (dev-inbox-zero) is different: auto-promote-inbox-zero.yml
+            releases it on its own and only accepts bot update commits. Fix it only
+            by pushing to the automation/* PR branch, so the squash merge keeps the
+            bot title, and validate with validate-inbox-zero.yml --ref <branch>.
+            Never open a fix PR against dev-inbox-zero, never run promote.yml for
+            it and never merge anything to main for it. If its promotion failed
+            after the merge, the revert PR and issue already exist: do not create
+            another one.
 
             Rules:
             - American English in everything you write to the repository or GitHub.
