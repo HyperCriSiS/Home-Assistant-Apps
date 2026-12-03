@@ -1,5 +1,21 @@
 [
   {
+    "revision": 296,
+    "version": "v2026.12.02-dev.296",
+    "source_sha": "7fe5fa9cc06360482600146582e28e15e488b476",
+    "baseline": false,
+    "commits": [
+      {
+        "sha": "7fe5fa9cc06360482600146582e28e15e488b476",
+        "subject": "Merge remote-tracking branch 'origin/main' into dev-mcphub"
+      },
+      {
+        "sha": "e3299282096653b763e21309c5a9352b60bf515b",
+        "subject": "release(mcphub): validated candidate (#273)"
+      }
+    ]
+  },
+  {
     "revision": 295,
     "version": "v2026.12.02-dev.295",
     "source_sha": "a5f9589c8009796d5ea9d7c70528cd4daff3cefa",
