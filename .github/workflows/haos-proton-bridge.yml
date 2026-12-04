@@ -55,12 +55,20 @@ jobs:
           sha="${TEST_SHA:-$(git rev-parse HEAD)}"
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "Invalid commit SHA" >&2; exit 1; }
           git cat-file -e "${sha}^{commit}" || git fetch --no-tags origin "$sha"
+          # main carries this workflow before the first release adds the App
+          # folder; there is nothing to test then.
+          if ! git cat-file -e "${sha}:Proton Bridge/config.yaml" 2>/dev/null; then
+            echo "No Proton Bridge App in ${sha}; skipping"
+            exit 0
+          fi
+          echo "app=true" >> "$GITHUB_OUTPUT"
           mkdir -p "$RUNNER_TEMP/source"
           git archive "$sha" "Proton Bridge" | tar -x -C "$RUNNER_TEMP/source"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
       - name: Find latest stable Home Assistant OS
         id: haos
+        if: steps.source.outputs.app == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -73,6 +81,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Free disk space and install QEMU
+        if: steps.source.outputs.app == 'true'
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           sudo apt-get update -qq
@@ -81,6 +90,7 @@ jobs:
           ls -l /dev/kvm
 
       - name: Boot Home Assistant OS, install, restart and back up Proton Bridge
+        if: steps.source.outputs.app == 'true'
         env:
           HAOS_VERSION: ${{ steps.haos.outputs.version }}
           SHA: ${{ steps.source.outputs.sha }}
