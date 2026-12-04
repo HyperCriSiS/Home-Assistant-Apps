@@ -43,7 +43,8 @@ Bridge serves decrypted mail on these ports, protected by the Bridge password. O
 | --- | --- | --- |
 | `/data/home/.config/protonmail/bridge-v3` | Bridge vault with the account sessions and settings | yes |
 | `/data/home/.gnupg`, `/data/home/.password-store` | Local keychain that holds the vault key | yes |
-| `/data/home/.local/share/protonmail/bridge-v3` | Message cache | yes, except `logs` |
+| `/data/home/.local/share/protonmail/bridge-v3` | Message store (`gluon`) | yes, except `logs` and `updates` |
+| `/data/home/.cache` | Feature flags and metrics Bridge fetches again | no |
 
 Backups are **cold**: Home Assistant stops Bridge while the backup is created. The vault cannot be opened without the keychain, so restore the backup as a whole. The message cache grows with the mailbox; it can be several gigabytes for a large account.
 

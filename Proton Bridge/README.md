@@ -90,7 +90,7 @@ The App has no options. Everything is set in the sidebar page. Ports and their p
 
 ## 💾 Data and backups
 
-Bridge's vault with the account sessions, the local keychain that protects it and the message cache are stored in the App data and included in Home Assistant backups. The App uses **cold backups**: Home Assistant stops Bridge briefly so the cache databases are captured consistently. Bridge logs are left out.
+Bridge's vault with the account sessions, the local keychain that protects it and the message cache are stored in the App data and included in Home Assistant backups. The App uses **cold backups**: Home Assistant stops Bridge briefly so the cache databases are captured consistently. Caches, logs and files Bridge rewrites at every start are left out.
 
 ## 🩺 Troubleshooting
 

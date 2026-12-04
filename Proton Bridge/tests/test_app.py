@@ -37,6 +37,16 @@ class ManifestTests(unittest.TestCase):
 
     def test_backup_and_ingress(self):
         self.assertEqual(CONFIG["backup"], "cold")
+        # What Bridge rewrites or can rebuild stays out of backups; the HAOS
+        # backup test checks the real Supervisor archive against this list.
+        self.assertEqual(set(CONFIG["backup_exclude"]), {
+            "home/.cache/*",
+            "home/.config/autostart/*",
+            "home/.config/protonmail/bridge-v3/grpc*ServerConfig.json",
+            "home/.gnupg/S.*",
+            "home/.local/share/protonmail/bridge-v3/logs/*",
+            "home/.local/share/protonmail/bridge-v3/updates/*",
+        })
         self.assertNotIn("map", CONFIG)
         self.assertIs(CONFIG["ingress"], True)
         self.assertEqual(CONFIG["ingress_port"], 8099)
