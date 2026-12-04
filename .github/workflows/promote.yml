@@ -23,6 +23,7 @@ on:
           - both
           - calibre
           - inbox-zero
+          - proton-bridge
 
 permissions:
   actions: read
@@ -115,6 +116,45 @@ jobs:
           body+=" for this version were published from ${sha} before this pull request. Manual merge only."
           gh pr create --repo "${GITHUB_REPOSITORY}" --base main --head dev-inbox-zero \
             --title "release(inbox-zero): validated development candidate" \
+            --body "${body}"
+
+  proton-bridge-images:
+    if: github.event_name == 'workflow_dispatch' && inputs.app == 'proton-bridge'
+    uses: ./.github/workflows/publish-proton-bridge-images.yml
+    with:
+      source_ref: dev-proton-bridge
+    permissions:
+      contents: read
+      packages: write
+
+  promote-proton-bridge:
+    needs: proton-bridge-images
+    name: Prepare manual Proton Bridge release pull request
+    if: github.event_name == 'workflow_dispatch' && inputs.app == 'proton-bridge'
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ secrets.AUTOMATION_TOKEN || github.token }}
+    steps:
+      - name: Verify exact development commit and prepare release PR
+        run: |
+          sha="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/dev-proton-bridge" --jq '.object.sha')"
+          conclusion="$(gh run list --repo "${GITHUB_REPOSITORY}" \
+            --workflow validate-proton-bridge.yml --branch dev-proton-bridge --commit "${sha}" \
+            --status completed --limit 20 --json conclusion,event \
+            --jq '[.[] | select(.event == "push" or .event == "workflow_dispatch")][0].conclusion // empty')"
+          [[ "${conclusion}" == "success" ]] || {
+            echo "Proton Bridge validation is not successful for ${sha}" >&2
+            exit 1
+          }
+          changed="$(gh api "repos/${GITHUB_REPOSITORY}/compare/main...dev-proton-bridge" --jq '.files | length')"
+          [[ "${changed}" != "0" ]] || exit 0
+          existing="$(gh pr list --repo "${GITHUB_REPOSITORY}" --base main \
+            --head dev-proton-bridge --state open --json number --jq '.[0].number // empty')"
+          [[ -z "${existing}" ]] || exit 0
+          body="Promotes Proton Bridge from dev-proton-bridge after operator testing. Both install images"
+          body+=" for this version were published from ${sha} before this pull request. Manual merge only."
+          gh pr create --repo "${GITHUB_REPOSITORY}" --base main --head dev-proton-bridge \
+            --title "release(proton-bridge): validated development candidate" \
             --body "${body}"
 
   # main advertises the prebuilt tags. A manual release publishes both from the
