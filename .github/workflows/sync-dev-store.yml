@@ -8,6 +8,7 @@ on:
       - dev-mcphub
       - dev-calibre
       - dev-inbox-zero
+      - dev-proton-bridge
   workflow_dispatch:
 
 permissions:
@@ -42,6 +43,7 @@ jobs:
             dev-mcphub \
             dev-calibre \
             dev-inbox-zero \
+            dev-proton-bridge \
             dev-store
 
           git checkout -B dev-store origin/dev-store
@@ -49,11 +51,13 @@ jobs:
 
           # Remove the App directories first so files deleted on a development
           # branch disappear from the store as well.
-          git rm -r -q --ignore-unmatch -- "TriliumNext Notes" "MCPHub" "Calibre AIO" "Inbox Zero"
+          git rm -r -q --ignore-unmatch -- "TriliumNext Notes" "MCPHub" "Calibre AIO" "Inbox Zero" \
+            "Proton Bridge"
           git checkout origin/dev-trilium -- "TriliumNext Notes"
           git checkout origin/dev-mcphub -- "MCPHub"
           git checkout origin/dev-calibre -- "Calibre AIO"
           git checkout origin/dev-inbox-zero -- "Inbox Zero"
+          git checkout origin/dev-proton-bridge -- "Proton Bridge"
           git checkout origin/main -- repository.json
 
       - name: Generate development metadata
@@ -121,7 +125,7 @@ jobs:
                   and str(previous.get("revision", "")).isdigit()
               ):
                   revision = int(previous["revision"]) + 1
-                  if key in ("mcphub", "trilium", "inbox-zero"):
+                  if key in ("mcphub", "trilium", "inbox-zero", "proton-bridge"):
                       # Failed publication may already have reserved a version
                       # tag without updating the generated store's state file.
                       revision = max(revision, int(os.environ["DEV_BUILD"]))
@@ -239,6 +243,13 @@ jobs:
               "https://github.com/HyperCriSiS/Home-Assistant-Apps/tree/dev-inbox-zero/Inbox%20Zero",
               app_revision("inbox-zero", "origin/dev-inbox-zero", "Inbox Zero"),
           )
+          patch_config(
+              "Proton Bridge/config.yaml",
+              "Proton Bridge (Dev)",
+              "Proton Bridge (Dev)",
+              "https://github.com/HyperCriSiS/Home-Assistant-Apps/tree/dev-proton-bridge/Proton%20Bridge",
+              app_revision("proton-bridge", "origin/dev-proton-bridge", "Proton Bridge"),
+          )
 
           state_path.write_text(
               json.dumps(state, indent=2, sort_keys=True) + "\n",
@@ -260,7 +271,7 @@ jobs:
           # rather than an older copy inherited from main.
           git checkout origin/dev-mcphub -- .github/scripts/integration-test-mcphub.sh
           git add .dev-store-revisions.json .dev-store-mcphub-changes.json repository.json \
-            "MCPHub" "Calibre AIO" "TriliumNext Notes" "Inbox Zero"
+            "MCPHub" "Calibre AIO" "TriliumNext Notes" "Inbox Zero" "Proton Bridge"
           git diff --cached --quiet || git commit -m "chore(dev-store): compose current app candidates"
           git bundle create /tmp/store.bundle HEAD
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -296,8 +307,17 @@ jobs:
       contents: read
       packages: write
 
+  proton-bridge-images:
+    needs: sync
+    uses: ./.github/workflows/publish-proton-bridge-images.yml
+    with:
+      bundle: calibre-store-candidate
+    permissions:
+      contents: read
+      packages: write
+
   publish:
-    needs: [images, mcphub-images, trilium-images, inbox-zero-images]
+    needs: [images, mcphub-images, trilium-images, inbox-zero-images, proton-bridge-images]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
