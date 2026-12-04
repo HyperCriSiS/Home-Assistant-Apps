@@ -47,7 +47,11 @@ class ManifestTests(unittest.TestCase):
             "home/.local/share/protonmail/bridge-v3/logs/*",
             "home/.local/share/protonmail/bridge-v3/updates/*",
         })
-        self.assertNotIn("map", CONFIG)
+        self.assertEqual(CONFIG["map"], [{"type": "share", "read_only": False}])
+        run = read("run.sh")
+        self.assertIn('store="/share/proton_bridge/$(hostname)"', run)
+        self.assertIn('link_to_share "${HOME}/.local/share/protonmail/bridge-v3/gluon" gluon', run)
+        self.assertIn('link_to_share "${HOME}/.config/protonmail/bridge-v3/imap-sync" imap-sync', run)
         self.assertIs(CONFIG["ingress"], True)
         self.assertEqual(CONFIG["ingress_port"], 8099)
         self.assertIs(CONFIG["panel_admin"], True)
