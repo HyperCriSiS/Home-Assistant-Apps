@@ -17,6 +17,7 @@ on:
       - dev-mcphub
       - dev-calibre
       - dev-inbox-zero
+      - dev-proton-bridge
     paths:
       - "**.yml"
       - "**.yaml"

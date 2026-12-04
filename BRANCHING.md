@@ -31,6 +31,13 @@ the hourly fork commit proposals target this branch. Bot-only commit bumps are
 promoted to `main` automatically (see below); everything else is a separate
 manual release after testing.
 
+## `dev-proton-bridge`
+
+Long-lived release-candidate branch for **Proton Bridge only**. App changes and
+the hourly Proton Mail Bridge release proposals target this branch. Bot-only
+release bumps are promoted to `main` automatically (see below); everything
+else is a separate manual release after testing.
+
 Development branches periodically merge the latest `main` so they inherit already released changes from the other Apps without inheriting their unreleased work.
 
 ## `dev-store`
@@ -41,6 +48,7 @@ Development branches periodically merge the latest `main` so they inherit alread
 - `MCPHub/` from `dev-mcphub`
 - `Calibre AIO/` from `dev-calibre`
 - `Inbox Zero/` from `dev-inbox-zero`
+- `Proton Bridge/` from `dev-proton-bridge`
 - shared repository content from `main`
 
 Home Assistant development repository URL:
@@ -71,6 +79,7 @@ Trilium work -> dev-trilium -> dev-store -> HA test -> main
 MCPHub work  -> dev-mcphub  -> dev-store -> HA test -> main
 Calibre work -> dev-calibre -> dev-store -> HA test -> main
 Inbox Zero work -> dev-inbox-zero -> dev-store -> HA test -> main
+Proton Bridge work -> dev-proton-bridge -> dev-store -> HA test -> main
 ```
 
 A Trilium release PR is always `dev-trilium -> main`. An MCPHub release PR is always `dev-mcphub -> main`. This prevents one App's unreleased work from being published with the other App.
@@ -172,4 +181,40 @@ an issue.
 Any other change keeps the manual release PR prepared by `promote.yml` (app
 `inbox-zero`) after testing in Home Assistant. Enable with the repository
 variable `INBOX_ZERO_AUTO_PROMOTE=true`; pause by setting it to `false` or by
+labelling the release PR `hold`.
+
+## Proton Bridge
+
+Proton Bridge packages [Proton Mail Bridge](https://github.com/ProtonMail/proton-bridge).
+Proton publishes a Linux package for amd64 only, so the App pins three values
+of one release in `Proton Bridge/Dockerfile`: the version, the commit of its tag
+and the sha256 of its amd64 package, all read from the GitHub release.
+
+- amd64 installs the binary from that package after checking the sha256;
+  aarch64 builds the same tag from source with Proton's `make build-nogui` and
+  checks the commit. `publish-proton-bridge-images.yml` publishes both as
+  `ghcr.io/hypercrisis/{arch}-proton-bridge:<version>`.
+- `update-proton-bridge.yml` proposes the newest stable release hourly against
+  `dev-proton-bridge`. `merge_due_updates.py` resolves the commit and checksum
+  on GitHub again before it accepts the pull request.
+
+Both GHCR packages must be public.
+
+### Automatic Proton Bridge update releases
+
+`auto-promote-proton-bridge.yml` merges `dev-proton-bridge` into `main` without
+manual review only when every gate in
+`.github/scripts/auto_promote_proton_bridge.py` passes: `dev-proton-bridge`
+holds nothing but GitHub-signed squash merges of bot PRs titled
+`chore: update Proton Mail Bridge to v<version>` plus clean merges of `main`;
+the diff changes only the pinned release, the App version and generated
+changelog lines; the release is a published stable release whose tag commit
+and package checksum still match the pins; the newest update has been on
+`dev-proton-bridge` for 3 hours; and `validate-proton-bridge.yml` passed for
+that exact commit. A failing stable validation after the merge opens a revert
+PR and an issue.
+
+Any other change keeps the manual release PR prepared by `promote.yml` (app
+`proton-bridge`) after testing in Home Assistant. Enable with the repository
+variable `PROTON_BRIDGE_AUTO_PROMOTE=true`; pause by setting it to `false` or by
 labelling the release PR `hold`.
