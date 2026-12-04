@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proton Bridge</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f4f5f7; --card: #fff; --text: #1c1b22; --muted: #6b6a75; --line: #e3e3e8;
+    --accent: #6d4aff; --accent-text: #fff; --ok: #1f8a4c; --warn: #b35c00; --bad: #c62828;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #16141c; --card: #211f28; --text: #ecebf0; --muted: #a09fab; --line: #34323d;
+            --ok: #4cc283; --warn: #f0a04b; --bad: #ff6b6b; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 16px; background: var(--bg); color: var(--text);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; display: grid; gap: 16px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  h1 { font-size: 22px; margin: 0; }
+  h2 { font-size: 17px; margin: 0 0 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; }
+  .muted { color: var(--muted); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .account + .account { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 14px; }
+  .badge { font-size: 13px; font-weight: 600; }
+  .CONNECTED { color: var(--ok); } .LOCKED { color: var(--warn); } .SIGNED_OUT { color: var(--bad); }
+  .error { color: var(--bad); margin: 8px 0 0; }
+  .notice { margin: 0; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .notice:last-child { border-bottom: 0; }
+  button, input { font: inherit; }
+  a.button { text-decoration: none; display: inline-block; }
+  button, a.button { border: 1px solid var(--line); background: transparent; color: var(--text); border-radius: 8px;
+           padding: 6px 12px; cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  button.danger { color: var(--bad); }
+  button:disabled { opacity: .5; cursor: default; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  form { display: grid; gap: 10px; max-width: 420px; }
+  label { display: grid; gap: 4px; font-size: 14px; }
+  input { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); }
+  progress { width: 100%; height: 6px; accent-color: var(--accent); }
+  table { border-collapse: collapse; width: 100%; margin-top: 8px; }
+  td { padding: 4px 0; vertical-align: top; }
+  td:first-child { color: var(--muted); width: 38%; padding-right: 12px; }
+  code { font: 14px ui-monospace, "SFMono-Regular", Consolas, monospace; word-break: break-all; }
+  .segmented { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .segmented button { border: 0; border-radius: 0; }
+  .segmented button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Proton Bridge</h1>
+    <span class="muted" id="status">Connecting to Bridge…</span>
+  </header>
+
+  <section class="card" id="notices" hidden>
+    <h2>Messages</h2>
+    <div id="notice-list"></div>
+  </section>
+
+  <section class="card">
+    <div class="row">
+      <h2>Accounts</h2>
+      <button class="primary" id="add" type="button">Add account</button>
+    </div>
+    <p class="muted" id="no-accounts" hidden>No account yet. Add your Proton account to start.</p>
+    <div id="accounts"></div>
+  </section>
+
+  <section class="card" id="login" hidden>
+    <h2 id="login-title">Add account</h2>
+    <form id="form-credentials" data-step="idle">
+      <label>Proton email address<input name="username" type="email" autocomplete="username" required></label>
+      <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+      <div class="actions"><button class="primary" type="submit">Sign in</button>
+        <button type="button" data-cancel>Cancel</button></div>
+    </form>
+    <form id="form-2fa" data-step="2fa">
+      <p>Enter the code from your authenticator app.</p>
+      <label>Two-factor code<input name="code" inputmode="numeric" autocomplete="one-time-code" required></label>
+      <div class="actions"><button class="primary" type="submit">Continue</button>
+        <button type="button" data-abort>Cancel</button></div>
+    </form>
+    <form id="form-two_passwords" data-step="two_passwords">
+      <p>This account uses a separate mailbox password.</p>
+      <label>Mailbox password<input name="password" type="password" required></label>
+      <div class="actions"><button class="primary" type="submit">Continue</button>
+        <button type="button" data-abort>Cancel</button></div>
+    </form>
+    <form id="form-hv" data-step="hv">
+      <p>Proton asks for a human verification. Open the verification page, complete it, then continue here.</p>
+      <div class="actions"><a class="button" id="hv-link" target="_blank" rel="noopener noreferrer">Open verification</a>
+        <button class="primary" type="submit">I completed it</button>
+        <button type="button" data-abort>Cancel</button></div>
+    </form>
+    <p id="form-pending" data-step="pending" class="muted">Signing in…</p>
+    <p class="error" id="login-error" hidden></p>
+  </section>
+
+  <section class="card">
+    <h2>Connection</h2>
+    <p class="muted">Use these values in the IMAP integration of Home Assistant or in a mail client.
+      Username and password are shown per account under <em>Mailbox details</em>.</p>
+    <table>
+      <tr><td>Host inside Home Assistant</td><td><code id="hostname">…</code></td></tr>
+      <tr><td>IMAP port</td><td><code id="imap-port">…</code></td></tr>
+      <tr><td>SMTP port</td><td><code id="smtp-port">…</code></td></tr>
+      <tr><td>IMAP security</td><td><span class="segmented" data-setting="imap_ssl">
+        <button type="button" data-value="false">STARTTLS</button><button type="button" data-value="true">SSL</button></span></td></tr>
+      <tr><td>SMTP security</td><td><span class="segmented" data-setting="smtp_ssl">
+        <button type="button" data-value="false">STARTTLS</button><button type="button" data-value="true">SSL</button></span></td></tr>
+    </table>
+    <p class="muted">Bridge uses its own self-signed certificate, so turn off certificate verification in the client.</p>
+  </section>
+</main>
+
+<template id="account-template">
+  <div class="account">
+    <div class="row">
+      <div><strong data-field="username"></strong><br><span class="badge" data-field="state"></span>
+        <span class="muted" data-field="storage"></span></div>
+      <div class="actions">
+        <button type="button" data-action="details">Mailbox details</button>
+        <button type="button" data-action="signin" hidden>Sign in</button>
+        <button type="button" data-action="logout">Sign out</button>
+        <button type="button" class="danger" data-action="remove">Remove</button>
+      </div>
+    </div>
+    <div data-field="sync" hidden><progress max="1"></progress><span class="muted"></span></div>
+    <div data-field="details" hidden>
+      <table>
+        <tr><td>Address mode</td><td><span class="segmented" data-action="split">
+          <button type="button" data-value="false">Combined</button><button type="button" data-value="true">Split</button></span></td></tr>
+        <tr><td>Username</td><td data-field="addresses"></td></tr>
+        <tr><td>Password</td><td><code data-field="password"></code></td></tr>
+      </table>
+      <p class="muted">The password is generated by Bridge for mail clients; it is not your Proton password.
+        In combined mode every address uses the first address as username; in split mode each address is
+        its own mailbox. Switching the mode means setting up the mail clients again.</p>
+    </div>
+  </div>
+</template>
+
+<script>
+"use strict";
+const $ = (selector, root = document) => root.querySelector(selector);
+const openDetails = new Set();
+let addRequested = false;
+
+async function api(path, body) {
+  const options = body === undefined ? {} : {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  };
+  const response = await fetch(path, options);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || response.statusText);
+  return data;
+}
+
+async function act(button, path, body) {
+  button.disabled = true;
+  try { await api(path, body); } catch (error) { alert(error.message); }
+  finally { button.disabled = false; refresh(); }
+}
+
+function remaining(ms) {
+  const seconds = Math.round(ms / 1000);
+  if (seconds < 60) return "less than a minute left";
+  const minutes = Math.round(seconds / 60);
+  return minutes < 60 ? `${minutes} min left` : `${Math.floor(minutes / 60)} h ${minutes % 60} min left`;
+}
+
+function size(bytes) {
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let value = bytes, unit = 0;
+  while (value >= 1024 && unit < units.length - 1) { value /= 1024; unit += 1; }
+  return `${value.toFixed(unit ? 1 : 0)} ${units[unit]}`;
+}
+
+function setSegmented(element, active) {
+  for (const button of element.querySelectorAll("button")) {
+    button.setAttribute("aria-pressed", String(button.dataset.value === String(active)));
+  }
+}
+
+const STATE_TEXT = { CONNECTED: "Connected", LOCKED: "Locked", SIGNED_OUT: "Signed out" };
+
+function renderAccount(user) {
+  const node = $("#account-template").content.firstElementChild.cloneNode(true);
+  node.dataset.id = user.id;
+  $('[data-field="username"]', node).textContent = user.username;
+  const state = $('[data-field="state"]', node);
+  state.textContent = STATE_TEXT[user.state] || user.state;
+  state.classList.add(user.state);
+  if (user.total_bytes) $('[data-field="storage"]', node).textContent =
+    ` · ${size(user.used_bytes)} of ${size(user.total_bytes)}`;
+  const signedOut = user.state === "SIGNED_OUT";
+  $('[data-action="signin"]', node).hidden = !signedOut;
+  $('[data-action="logout"]', node).hidden = signedOut;
+  $('[data-action="details"]', node).hidden = signedOut;
+  if (user.sync) {
+    const sync = $('[data-field="sync"]', node);
+    sync.hidden = false;
+    $("progress", sync).value = user.sync.progress;
+    $("span", sync).textContent = `Synchronizing ${Math.floor(user.sync.progress * 100)} %, ` +
+      remaining(user.sync.remaining_ms);
+  }
+  setSegmented($('[data-action="split"]', node), user.split_mode);
+  const addresses = $('[data-field="addresses"]', node);
+  const shown = user.split_mode ? user.addresses : user.addresses.slice(0, 1);
+  for (const address of shown) {
+    const code = document.createElement("code");
+    code.textContent = address;
+    addresses.append(code, document.createElement("br"));
+  }
+  if (openDetails.has(user.id) && !signedOut) showDetails(node, user.id);
+  return node;
+}
+
+async function showDetails(node, id) {
+  const details = $('[data-field="details"]', node);
+  details.hidden = false;
+  try {
+    const { password } = await api(`api/users/${encodeURIComponent(id)}/credentials`);
+    $('[data-field="password"]', node).textContent = password;
+  } catch (error) {
+    $('[data-field="password"]', node).textContent = error.message;
+  }
+}
+
+function renderLogin(login) {
+  const section = $("#login");
+  const active = login.step !== "idle";
+  section.hidden = !(active || addRequested || login.error);
+  $("#login-title").textContent = login.username && active ? `Sign in ${login.username}` : "Add account";
+  for (const element of section.querySelectorAll("[data-step]")) {
+    element.hidden = element.dataset.step !== login.step;
+  }
+  $("#hv-link").href = login.hv_url || "#";
+  const error = $("#login-error");
+  error.hidden = !login.error;
+  error.textContent = login.error;
+}
+
+let lastAccounts = "";
+function render(state) {
+  $("#status").textContent = `Bridge ${state.version}` +
+    (state.internet === false ? " · no connection to Proton" : "");
+  $("#hostname").textContent = state.hostname;
+  $("#imap-port").textContent = state.imap.port;
+  $("#smtp-port").textContent = state.smtp.port;
+  setSegmented($('[data-setting="imap_ssl"]'), state.imap.ssl);
+  setSegmented($('[data-setting="smtp_ssl"]'), state.smtp.ssl);
+
+  $("#notices").hidden = !state.notices.length;
+  const list = $("#notice-list");
+  list.replaceChildren(...state.notices.slice().reverse().map((notice) => {
+    const p = document.createElement("p");
+    p.className = "notice";
+    p.textContent = `${new Date(notice.time * 1000).toLocaleString()}: ${notice.text}`;
+    return p;
+  }));
+
+  // Re-render accounts only when something changed, so open details keep their state.
+  const accounts = JSON.stringify(state.users);
+  if (accounts !== lastAccounts) {
+    lastAccounts = accounts;
+    $("#accounts").replaceChildren(...state.users.map(renderAccount));
+  }
+  $("#no-accounts").hidden = state.users.length > 0;
+  renderLogin(state.login);
+}
+
+async function refresh() {
+  try { render(await api("api/state")); }
+  catch (error) { $("#status").textContent = `Bridge is not reachable: ${error.message}`; }
+}
+
+$("#add").addEventListener("click", () => {
+  addRequested = true;
+  const form = $("#form-credentials");
+  form.reset();
+  $("#login").hidden = false;
+  $("#login-error").hidden = true;
+  form.hidden = false;
+  form.username.focus();
+});
+
+$("#login").addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  if (button.hasAttribute("data-cancel")) { addRequested = false; $("#login").hidden = true; }
+  if (button.hasAttribute("data-abort")) { addRequested = false; act(button, "api/login/abort", {}); }
+});
+
+const LOGIN_PATHS = {
+  "form-credentials": (form) => ["api/login", { username: form.username.value, password: form.password.value }],
+  "form-2fa": (form) => ["api/login/2fa", { code: form.code.value }],
+  "form-two_passwords": (form) => ["api/login/mailbox-password", { password: form.password.value }],
+  "form-hv": () => ["api/login/verified", {}],
+};
+for (const [id, build] of Object.entries(LOGIN_PATHS)) {
+  $(`#${id}`).addEventListener("submit", (event) => {
+    event.preventDefault();
+    const form = event.target;
+    const [path, body] = build(form);
+    form.reset();
+    addRequested = false;
+    act(form.querySelector('button[type="submit"]'), path, body);
+  });
+}
+
+$("#accounts").addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  const node = event.target.closest(".account");
+  if (!button || !node) return;
+  const id = node.dataset.id;
+  const base = `api/users/${encodeURIComponent(id)}`;
+  const action = button.dataset.action || button.closest("[data-action]")?.dataset.action;
+  const name = $('[data-field="username"]', node).textContent;
+  if (action === "details") {
+    if (openDetails.delete(id)) $('[data-field="details"]', node).hidden = true;
+    else { openDetails.add(id); showDetails(node, id); }
+  } else if (action === "signin") {
+    addRequested = true;
+    const form = $("#form-credentials");
+    form.reset();
+    form.username.value = name;
+    renderLogin({ step: "idle", username: "", error: "", hv_url: "" });
+    form.password.focus();
+  } else if (action === "logout" && confirm(`Sign out ${name}? Mail clients lose access until you sign in again.`)) {
+    act(button, `${base}/logout`, {});
+  } else if (action === "remove" && confirm(`Remove ${name} from Bridge? Its local cache and settings are deleted.`)) {
+    act(button, `${base}/remove`, {});
+  } else if (action === "split" && button.getAttribute("aria-pressed") !== "true"
+      && confirm("Switch the address mode? Bridge resynchronizes the account and mail clients must be set up again.")) {
+    act(button, `${base}/split-mode`, { active: button.dataset.value === "true" });
+  }
+});
+
+for (const element of document.querySelectorAll("[data-setting]")) {
+  element.addEventListener("click", (event) => {
+    const button = event.target.closest("button");
+    if (!button || button.getAttribute("aria-pressed") === "true") return;
+    const other = element.dataset.setting === "imap_ssl" ? "smtp_ssl" : "imap_ssl";
+    const otherValue = $(`[data-setting="${other}"] [aria-pressed="true"]`)?.dataset.value === "true";
+    act(button, "api/settings", { [element.dataset.setting]: button.dataset.value === "true", [other]: otherValue });
+  });
+}
+
+refresh();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>

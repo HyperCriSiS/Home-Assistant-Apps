@@ -1,0 +1,39 @@
+---
+name: "Proton Bridge"
+description: >-
+  Proton Mail Bridge 3.27.2 - IMAP and SMTP access to Proton Mail for Home
+  Assistant and local mail clients
+version: "v2026.12.04"
+slug: proton_bridge
+url: "https://github.com/HyperCriSiS/Home-Assistant-Apps/tree/main/Proton%20Bridge"
+# Prebuilt on GitHub Actions; the Supervisor pulls instead of building locally.
+image: "ghcr.io/hypercrisis/{arch}-proton-bridge"
+# The image brings its own tini (see Dockerfile); the Dev store generator
+# relies on init: false.
+init: false
+arch:
+  - amd64
+  - aarch64
+panel_icon: mdi:email-lock
+panel_title: Proton Bridge
+panel_admin: true
+startup: services
+boot: auto
+watchdog: "tcp://[HOST]:9143"
+# Bridge keeps its message cache in SQLite databases.
+backup: cold
+backup_exclude:
+  - "home/.local/share/protonmail/bridge-v3/logs"
+# Bridge needs time to close its databases; the default is 10 seconds.
+timeout: 30
+ingress: true
+ingress_port: 8099
+# Disabled by default: Home Assistant reaches both on the internal network.
+ports:
+  "9143/tcp": null
+  "9025/tcp": null
+ports_description:
+  "9143/tcp": "IMAP for mail clients in your network (not required for Home Assistant)"
+  "9025/tcp": "SMTP for mail clients in your network (not required for Home Assistant)"
+options: {}
+schema: {}
