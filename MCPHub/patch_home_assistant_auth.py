@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Patch MCPHub 1.3.4 for trusted Home Assistant Ingress sessions.
+"""Patch MCPHub 1.3.5 for trusted Home Assistant Ingress sessions.
 
 The Supervisor injects X-Remote-User-* headers for authenticated Ingress sessions.
 A second private proxy secret prevents those headers from being trusted outside the
@@ -27,7 +27,7 @@ JWT_FILE = Path("/app/dist/config/jwt.js")
 def replace_once(text: str, old: str, new: str, label: str) -> str:
     count = text.count(old)
     if count != 1:
-        raise SystemExit(f"Unexpected MCPHub 1.3.4 structure for {label}: found {count}")
+        raise SystemExit(f"Unexpected MCPHub 1.3.5 structure for {label}: found {count}")
     return text.replace(old, new, 1)
 
 
@@ -143,7 +143,7 @@ def patch_server_controller() -> None:
     text = SERVER_CONTROLLER_FILE.read_text(encoding="utf-8")
 
     owner_marker = """    if (currentUser.isAdmin) {
-        config.owner = config.owner || existingOwner || currentUser.username;
+        config.owner = config.owner || existing?.owner || currentUser.username;
         return;
     }
 """
@@ -152,7 +152,7 @@ def patch_server_controller() -> None:
             config.owner = 'admin';
             return;
         }
-        config.owner = config.owner || existingOwner || currentUser.username;
+        config.owner = config.owner || existing?.owner || currentUser.username;
         return;
     }
 """
