@@ -83,6 +83,16 @@ class ValidationStateTests(unittest.TestCase):
         self.assertEqual(self.state("in_progress", [self.job("validate", "in_progress", None)]), "running")
         self.assertEqual(self.state("in_progress", [self.job("pin")]), "running")
 
+    def test_pending_request_merge_is_running(self):
+        jobs = [self.job("pin"), self.job("request-merge", "pending", None)]
+        self.assertEqual(self.state("in_progress", jobs), "running")
+
+    def test_request_merge_cannot_fail_the_run(self):
+        for name in ("validate-mcphub", "validate", "validate-calibre-aio", "validate-inbox-zero"):
+            text = (ROOT / ".github" / "workflows" / f"{name}.yml").read_text(encoding="utf-8")
+            job = text.split("\n  request-merge:\n", 1)[1]
+            self.assertIn("\n    continue-on-error: true\n", job, name)
+
 
 class ClassifyTests(unittest.TestCase):
     def test_known_update_branches(self):

@@ -497,6 +497,8 @@ jobs:
     needs: validate
     if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && startsWith(github.ref_name, 'automation/') }}
     runs-on: ubuntu-24.04
+    # A failed dispatch must not turn a green validation into a hold.
+    continue-on-error: true
     permissions:
       actions: write
     steps:

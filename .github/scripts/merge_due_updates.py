@@ -256,8 +256,10 @@ def validation_state(repository: str, kind: Kind, branch: str, sha: str) -> str:
         # The last job of a dispatched validation starts this run, so judge the
         # run by its other jobs once that job exists (all it needs are done).
         jobs = api(f"repos/{repository}/actions/runs/{latest['id']}/jobs?per_page=100").get("jobs", [])
+        started = any(j.get("name") == REQUEST_MERGE_JOB and j.get("status") in {"in_progress", "completed"}
+                      for j in jobs)
         others = [j for j in jobs if j.get("name") != REQUEST_MERGE_JOB]
-        if len(others) == len(jobs) or any(j.get("status") != "completed" for j in others):
+        if not started or any(j.get("status") != "completed" for j in others):
             return "running"
         ok = all(j.get("conclusion") in {"success", "skipped"} for j in others)
         return "success" if ok else "failed"
