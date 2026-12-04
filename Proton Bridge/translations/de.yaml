@@ -1,0 +1,9 @@
+---
+configuration: {}
+network:
+  9143/tcp: >-
+    IMAP für Mailprogramme in Deinem Netzwerk. Home Assistant selbst braucht ihn nicht.
+    Leer lassen, um ihn zu deaktivieren.
+  9025/tcp: >-
+    SMTP für Mailprogramme in Deinem Netzwerk. Home Assistant selbst braucht ihn nicht.
+    Leer lassen, um ihn zu deaktivieren.
