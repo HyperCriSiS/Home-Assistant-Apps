@@ -1,5 +1,23 @@
 # Changelog
 
+## v2026.12.04
+
+Trilium itself stays at v0.108.0.
+
+### Added
+
+- New App options for server-side settings that Trilium only reads from its configuration: `backend_scripting` and `sql_console` (both off, as in Trilium), `session_days` (21) and `trust_internal_proxies` (off) for reverse proxy Apps such as Nginx Proxy Manager. The App log lists the applied values at startup.
+- A documentation page with every option and the two ways to sync the Trilium desktop and mobile apps: the host port in the local network or a reverse proxy App with TLS.
+
+### Changed
+
+- `log_retention_days` works again and defaults to 90 days. A value saved under the earlier, ineffective option now takes effect.
+- Trilium's log files are no longer part of Home Assistant backups.
+
+### Removed
+
+- The unused `timezone`, `log_level` and `https_only` options. Saved values are ignored by Home Assistant; the App starts as before.
+
 ## v2026.11.29
 
 ### Changed

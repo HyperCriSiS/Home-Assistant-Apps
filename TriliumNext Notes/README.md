@@ -49,22 +49,27 @@ The development App is shown as **Trilium Notes (Dev)** under
 
 ## ⚙️ Configuration
 
-The App needs no configuration. The container follows the Home Assistant system timezone, and Trilium keeps its log files for 90 days.
-
-The legacy `timezone`, `log_retention_days`, `log_level` and `https_only` options are retained only for upgrade compatibility and are no longer used. TLS is terminated by Home Assistant Ingress or an external reverse proxy.
+The App works without configuration. The container follows the Home Assistant system timezone. Optional settings for backend scripts, the SQL console, the login duration, the log retention and reverse proxy Apps are described in the [documentation](https://github.com/HyperCriSiS/Home-Assistant-Apps/blob/main/TriliumNext%20Notes/DOCS.md#-app-options).
 
 ## 💾 Data and backups
 
-Persistent data is stored in `/home/node/trilium-data` and mapped to the Home Assistant App data volume. Home Assistant backups include this directory. The App uses **cold backups**: Home Assistant stops Trilium briefly while the backup is created, so the SQLite database is always captured in a consistent state. Trilium can also create its own backups under **Options → Backup**; these are stored in the same data volume and are therefore included in Home Assistant backups as well.
+Persistent data is stored in `/home/node/trilium-data` and mapped to the Home Assistant App data volume. Home Assistant backups include this directory. The App uses **cold backups**: Home Assistant stops Trilium briefly while the backup is created, so the SQLite database is always captured in a consistent state. Trilium can also create its own backups under **Options → Backup**; these are stored in the same data volume and are therefore included in Home Assistant backups as well. Trilium's log files are excluded from Home Assistant backups.
 
 Before upgrading, create a current Home Assistant backup. Database migrations are performed by Trilium during startup and downgrading across database schema versions may not be supported.
 
 ## 🌐 Network access
 
-Ingress is enabled by default. Direct access on port `8080` is disabled by default on new installations; existing installations keep their network settings. Trilium trusts only the Home Assistant Ingress reverse proxy at `172.30.32.2` for forwarded client information instead of globally trusting arbitrary `X-Forwarded-For` headers.
+Ingress is enabled by default. Direct access on port `8080` is disabled by default on new installations; existing installations keep their network settings. Trilium trusts only the Home Assistant Ingress reverse proxy at `172.30.32.2` for forwarded client information instead of globally trusting arbitrary `X-Forwarded-For` headers. The `trust_internal_proxies` option extends this to reverse proxy Apps on the internal Home Assistant network.
+
+The Trilium desktop and mobile apps cannot sync through Ingress, because every Ingress request needs a Home Assistant login. Two ways work:
+
+- **Local network:** enable the host port `8080` under **Settings → Apps → Trilium Notes → Configuration → Network** and use `http://<Home Assistant address>:8080` as the sync server.
+- **Encrypted, also on the road (recommended):** a reverse proxy App such as Nginx Proxy Manager forwards to Trilium over the internal Home Assistant network. Port `8080` stays closed.
+
+The [sync section of the documentation](https://github.com/HyperCriSiS/Home-Assistant-Apps/blob/main/TriliumNext%20Notes/DOCS.md#-desktop-and-mobile-sync) describes both setups.
 
 > [!TIP]
-> Direct access on port `8080` bypasses Home Assistant authentication and is protected only by Trilium's own login. Until the first login, the setup wizard is open to anyone who can reach the port. Enable the host port under **Settings → Apps → Trilium Notes → Configuration → Network** only if you need the Trilium desktop or mobile sync or a reverse proxy, and never forward it to the internet without TLS.
+> Direct access on port `8080` bypasses Home Assistant authentication, is not encrypted and is protected only by Trilium's own login. Until the first login, the setup wizard is open to anyone who can reach the port, so set the Trilium password through Ingress first. Never forward the port to the internet.
 
 ## 🤖 AI and MCP server
 
