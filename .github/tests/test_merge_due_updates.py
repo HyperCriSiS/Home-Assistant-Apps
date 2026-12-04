@@ -15,6 +15,10 @@ spec.loader.exec_module(mod)
 fixture = importlib.util.spec_from_file_location("inbox_zero_fixture", Path(__file__).with_name("test_update_inbox_zero.py"))
 inbox_zero_fixture = importlib.util.module_from_spec(fixture)
 fixture.loader.exec_module(inbox_zero_fixture)
+fixture = importlib.util.spec_from_file_location(
+    "proton_bridge_fixture", Path(__file__).with_name("test_update_proton_bridge.py"))
+proton_bridge_fixture = importlib.util.module_from_spec(fixture)
+fixture.loader.exec_module(proton_bridge_fixture)
 
 REPO = "x/y"
 HOUR = 3600
@@ -65,6 +69,7 @@ class ClassifyTests(unittest.TestCase):
                 ("calibre", "v4.0.8 v1.5.1"),
             (f"automation/inbox-zero-v2.30.0-{'b' * 40}", "dev-inbox-zero"):
                 ("inbox-zero", f"v2.30.0 {'b' * 40}"),
+            ("automation/proton-bridge-v3.28.0", "dev-proton-bridge"): ("proton-bridge", "v3.28.0"),
         }
         for (branch, base), expected in cases.items():
             with self.subTest(branch=branch):
@@ -83,6 +88,9 @@ class ClassifyTests(unittest.TestCase):
             pr(f"automation/inbox-zero-v2.30.0-{'b' * 40}", "main"),
             pr("automation/inbox-zero-v2.30.0-bbbbbbb", "dev-inbox-zero"),
             pr(f"automation/inbox-zero-{'b' * 40}", "dev-inbox-zero"),
+            pr("automation/proton-bridge-v3.28.0", "main"),
+            pr("automation/proton-bridge-3.28.0", "dev-proton-bridge"),
+            pr("automation/proton-bridge-v3.28.0-rc1", "dev-proton-bridge"),
             pr("automation/trilium-v0.106.1", "dev-trilium",
                head={"ref": "automation/trilium-v0.106.1", "sha": "a" * 40,
                      "repo": {"full_name": "fork/y"}}),
@@ -151,7 +159,7 @@ class GenerateTests(unittest.TestCase):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text((ROOT / name).read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
         # main carries the Inbox Zero automation before the App folder exists.
-        for name, text in inbox_zero_fixture.FILES.items():
+        for name, text in {**inbox_zero_fixture.FILES, **proton_bridge_fixture.FILES}.items():
             Path(name).parent.mkdir(parents=True, exist_ok=True)
             Path(name).write_text(text, encoding="utf-8", newline="\n")
         self.git("add", "-A")
@@ -200,6 +208,22 @@ class GenerateTests(unittest.TestCase):
                          "chore(inbox-zero): update to bbbbbbb (v2.31.0)")
         with self.assertRaises(mod.Hold):
             self.generate("inbox-zero", f"v2.30.0 {inbox_zero_fixture.OLD}")
+
+    def test_proton_bridge_update_resolves_the_release_again(self):
+        resolved = []
+        original = mod.proton_bridge.resolve
+        mod.proton_bridge.resolve = lambda version: resolved.append(version) or (
+            proton_bridge_fixture.NEW_COMMIT, proton_bridge_fixture.NEW_SHA)
+        self.addCleanup(setattr, mod.proton_bridge, "resolve", original)
+        kind, first = self.generate("proton-bridge", "v3.28.0")
+        _, second = self.generate("proton-bridge", "v3.28.0")
+        self.assertEqual(resolved, ["3.28.0", "3.28.0"])
+        self.assertEqual(self.git("rev-parse", f"{first}^{{tree}}"), self.git("rev-parse", f"{second}^{{tree}}"))
+        changed = set(self.git("diff", "--name-only", self.base, first).splitlines())
+        self.assertEqual(changed, set(kind.files))
+        self.assertEqual(self.git("log", "-1", "--format=%s", first), "chore: update Proton Mail Bridge to v3.28.0")
+        with self.assertRaises(mod.Hold):
+            self.generate("proton-bridge", "v3.27.2")
 
     def test_update_already_on_base_is_held(self):
         current = mod.trilium.pinned_upstream(Path(mod.trilium.UPDATE_FILES[0]).read_text(encoding="utf-8"))

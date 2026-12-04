@@ -1,0 +1,133 @@
+---
+name: Validate Proton Bridge
+
+on:
+  pull_request:
+    paths:
+      - "Proton Bridge/**"
+      - ".yamllint"
+      - ".github/scripts/update_proton_bridge.py"
+      - ".github/workflows/validate-proton-bridge.yml"
+      - ".github/workflows/publish-proton-bridge-images.yml"
+      - ".github/workflows/update-proton-bridge.yml"
+  push:
+    branches:
+      - main
+      - dev-proton-bridge
+    paths:
+      - "Proton Bridge/**"
+      - ".yamllint"
+      - ".github/scripts/update_proton_bridge.py"
+      - ".github/workflows/validate-proton-bridge.yml"
+      - ".github/workflows/publish-proton-bridge-images.yml"
+      - ".github/workflows/update-proton-bridge.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  present:
+    name: Find the App
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      app: ${{ steps.app.outputs.app }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      # main carries this workflow before the first release adds the App folder;
+      # an empty output skips the other jobs there.
+      - id: app
+        run: |
+          if [[ -f "Proton Bridge/Dockerfile" ]]; then
+            echo "app=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  lint:
+    name: Lint and test metadata
+    needs: present
+    if: needs.present.outputs.app == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install validation tools
+        run: |
+          python3 -m pip install \
+            --disable-pip-version-check \
+            --no-cache-dir \
+            'pyyaml==6.0.2' \
+            'yamllint==1.37.1'
+
+      # Repository-wide YAML and workflow linting runs in lint-workflows.yml.
+      - name: Lint Proton Bridge YAML
+        run: |
+          find "Proton Bridge" -type f \( -name '*.yml' -o -name '*.yaml' \) -print0 \
+            | xargs -0 yamllint
+
+      - name: Lint shell scripts
+        run: shellcheck "Proton Bridge/run.sh" "Proton Bridge/tests/smoke.sh"
+
+      - name: Lint Dockerfile
+        run: |
+          image="ghcr.io/hadolint/hadolint:v2.15.0-debian"
+          digest="sha256:cc00266a16707bbbdfd29517cccd76164ac46a956e2ba8222515df5691fa54b5"
+          docker run --rm -i "${image}@${digest}" < "Proton Bridge/Dockerfile"
+
+      - name: Test manifest and documentation
+        run: python3 -m unittest discover -s "Proton Bridge/tests" -p "test_app.py" -v
+
+      - name: Dry-run Proton Bridge update automation
+        run: |
+          # The scheduled updater must keep producing metadata that passes the tests.
+          scratch="$(mktemp -d)"
+          cp -r "Proton Bridge" "${scratch}/"
+          python3 .github/scripts/update_proton_bridge.py --root "${scratch}" --version 999.0.0 \
+            --commit ffffffffffffffffffffffffffffffffffffffff \
+            --sha256 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+          grep -q 'badge/Proton%20Mail%20Bridge-999.0.0-' "${scratch}/Proton Bridge/README.md"
+          python3 -m unittest discover -s "${scratch}/Proton Bridge/tests" -p "test_app.py"
+          rm -rf "${scratch}"
+
+  build:
+    name: Build and boot (${{ matrix.arch }})
+    needs: present
+    if: needs.present.outputs.app == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the App image
+        run: docker build --pull --build-arg BUILD_VERSION=test --tag proton-bridge:test "Proton Bridge"
+
+      - name: Test the web UI against the generated gRPC stubs
+        run: |
+          docker run --rm --volume "${PWD}/Proton Bridge/tests:/tests:ro" --env PYTHONPATH=/app \
+            --entrypoint python3 proton-bridge:test -m unittest discover -s /tests -p "test_server.py" -v
+
+      - name: Boot, restart on the same data and stop cleanly
+        run: bash "Proton Bridge/tests/smoke.sh" proton-bridge:test
+
+      - name: Show Docker state on failure
+        if: failure()
+        run: docker ps -a || true

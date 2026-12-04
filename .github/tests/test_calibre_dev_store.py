@@ -35,6 +35,10 @@ class DevelopmentStoreTest(unittest.TestCase):
             (temp / 'Inbox Zero/config.yaml').write_text(
                 'name: "Inbox Zero"\nversion: "v2026.11.09"\npanel_title: Inbox Zero\n'
                 'url: "https://example.invalid"\ninit: false\n')
+            (temp / 'Proton Bridge').mkdir()
+            (temp / 'Proton Bridge/config.yaml').write_text(
+                'name: "Proton Bridge"\nversion: "v2026.12.04"\npanel_title: Proton Bridge\n'
+                'url: "https://example.invalid"\ninit: false\n')
             shutil.copyfile(ROOT / 'repository.json', temp / 'repository.json')
             original = Path.cwd()
             try:
@@ -43,7 +47,11 @@ class DevelopmentStoreTest(unittest.TestCase):
                     exec(code, {})
                     first = json.loads(Path('.dev-store-revisions.json').read_text())
                     calibre = yaml.safe_load(Path('Calibre AIO/config.yaml').read_text())
-                    self.assertEqual(set(first), {'calibre', 'mcphub', 'trilium', 'inbox-zero'})
+                    self.assertEqual(set(first), {'calibre', 'mcphub', 'trilium', 'inbox-zero', 'proton-bridge'})
+                    proton_bridge = yaml.safe_load(Path('Proton Bridge/config.yaml').read_text())
+                    self.assertEqual(proton_bridge['name'], 'Proton Bridge (Dev)')
+                    self.assertEqual(proton_bridge['version'], 'v2026.12.04-dev.100')
+                    self.assertEqual(proton_bridge['stage'], 'experimental')
                     inbox_zero = yaml.safe_load(Path('Inbox Zero/config.yaml').read_text())
                     self.assertEqual(inbox_zero['name'], 'Inbox Zero (Dev)')
                     self.assertEqual(inbox_zero['version'], 'v2026.11.09-dev.100')
@@ -63,6 +71,7 @@ class DevelopmentStoreTest(unittest.TestCase):
                     self.assertEqual(updated['mcphub'], first['mcphub'])
                     self.assertEqual(updated['trilium'], first['trilium'])
                     self.assertEqual(updated['inbox-zero'], first['inbox-zero'])
+                    self.assertEqual(updated['proton-bridge'], first['proton-bridge'])
             finally:
                 os.chdir(original)
 
