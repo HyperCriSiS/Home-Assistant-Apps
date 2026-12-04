@@ -1,0 +1,144 @@
+---
+name: Auto-promote Proton Bridge updates
+
+# Promotes dev-proton-bridge to main only when it contains nothing but
+# automated Proton Mail Bridge release bumps that passed every gate in
+# .github/scripts/auto_promote_proton_bridge.py, 3 hours after the newest one
+# reached dev-proton-bridge. Everything else stays manual.
+# main installs prebuilt images, so both release tags are built, tested and
+# published from the gated commit before the merge; a missing tag stops it.
+# Pause at any time: set the repository variable PROTON_BRIDGE_AUTO_PROMOTE=false
+# or label the Proton Bridge release pull request "hold".
+
+on:
+  schedule:
+    - cron: "59 * * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: write
+  issues: write
+  packages: write
+  pull-requests: write
+
+concurrency:
+  # One group per App: a long release of one App never cancels the hourly
+  # gate of another (GitHub keeps only one pending run per group).
+  group: promote-proton-bridge-main
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    name: Gate bot-only Proton Bridge release
+    if: vars.PROTON_BRIDGE_AUTO_PROMOTE == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ secrets.AUTOMATION_TOKEN || github.token }}
+    outputs:
+      action: ${{ steps.gate.outputs.action }}
+      main_sha: ${{ steps.gate.outputs.main_sha }}
+      dev_sha: ${{ steps.gate.outputs.dev_sha }}
+      upstream: ${{ steps.gate.outputs.upstream }}
+
+    steps:
+      - name: Check out trusted gates from main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Test promotion gates
+        run: python3 -m unittest discover -s .github/tests -p 'test_auto_promote_proton_bridge.py' -v
+
+      - name: Check release gates
+        id: gate
+        run: python3 .github/scripts/auto_promote_proton_bridge.py gate
+
+      - name: Request validation of the current dev-proton-bridge commit
+        if: steps.gate.outputs.action == 'validate'
+        run: gh workflow run validate-proton-bridge.yml --repo "$GITHUB_REPOSITORY" --ref dev-proton-bridge
+
+      # The release itself is prepared and merged by the release agent
+      # (repair-app-updates.yml). APP_REPAIR=false falls back to the merge below.
+      - name: Hand the release to the release agent
+        if: steps.gate.outputs.action == 'promote' && vars.APP_REPAIR != 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run repair-app-updates.yml --repo "$GITHUB_REPOSITORY" --ref main -f app=proton-bridge
+
+  images:
+    name: Publish tested release images from dev-proton-bridge
+    needs: gate
+    if: needs.gate.outputs.action == 'promote' && vars.APP_REPAIR == 'false'
+    uses: ./.github/workflows/publish-proton-bridge-images.yml
+    with:
+      source_ref: dev-proton-bridge
+    permissions:
+      contents: read
+      packages: write
+
+  promote:
+    name: Merge the exact gated Proton Bridge commit
+    needs: [gate, images]
+    if: needs.gate.outputs.action == 'promote' && vars.APP_REPAIR == 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    env:
+      GH_TOKEN: ${{ secrets.AUTOMATION_TOKEN || github.token }}
+
+    steps:
+      - name: Check out trusted gates from main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The Supervisor pulls these tags anonymously as soon as main changes.
+      - name: Require both published install images for the gated version
+        env:
+          DEV_SHA: ${{ needs.gate.outputs.dev_sha }}
+        run: |
+          set -euo pipefail
+          version="$(gh api "repos/${GITHUB_REPOSITORY}/contents/Proton%20Bridge/config.yaml?ref=${DEV_SHA}" \
+            --jq '.content' | base64 -d | sed -n 's/^version: *"\{0,1\}\([^"]*\)"\{0,1\}$/\1/p')"
+          [[ -n "$version" ]] || { echo 'Could not read the Proton Bridge App version' >&2; exit 1; }
+          public_config="$(mktemp -d)"
+          for arch in amd64 aarch64; do
+            image="ghcr.io/hypercrisis/${arch}-proton-bridge:${version}"
+            DOCKER_CONFIG="$public_config" docker manifest inspect "$image" >/dev/null \
+              || { echo "Install image is not public: ${image}" >&2; exit 1; }
+          done
+
+      - name: Re-check and merge the exact validated commit
+        id: merge
+        env:
+          MAIN_SHA: ${{ needs.gate.outputs.main_sha }}
+          DEV_SHA: ${{ needs.gate.outputs.dev_sha }}
+          UPSTREAM: ${{ needs.gate.outputs.upstream }}
+        run: |
+          python3 .github/scripts/auto_promote_proton_bridge.py merge \
+            --main-sha "$MAIN_SHA" --dev-sha "$DEV_SHA" --upstream "$UPSTREAM"
+
+      # GITHUB_TOKEN merges do not start push workflows; request them explicitly.
+      - name: Start post-release workflows
+        if: steps.merge.outputs.merge_sha != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run validate-proton-bridge.yml --repo "$GITHUB_REPOSITORY" --ref main
+          gh workflow run sync-dev-bases.yml --repo "$GITHUB_REPOSITORY" --ref main
+          gh workflow run sync-dev-store.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+      - name: Watch stable validation and prepare a revert on failure
+        if: steps.merge.outputs.merge_sha != ''
+        env:
+          MERGE_SHA: ${{ steps.merge.outputs.merge_sha }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --no-tags origin main
+          python3 .github/scripts/auto_promote_proton_bridge.py watch --merge-sha "$MERGE_SHA"

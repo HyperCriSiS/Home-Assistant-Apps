@@ -2,8 +2,8 @@
 name: Merge due App updates
 
 # Merges automated App update pull requests into their development branch
-# (dev-mcphub, dev-trilium, dev-calibre, dev-inbox-zero) once they have been
-# validated, their content matches the trusted updater on main byte for byte
+# (dev-mcphub, dev-trilium, dev-calibre, dev-inbox-zero, dev-proton-bridge) once
+# they have been validated, their content matches the trusted updater on main byte for byte
 # and the full App validation passed for the exact HEAD commit.
 # See .github/scripts/merge_due_updates.py.
 # Label a pull request "hold" to stop it.

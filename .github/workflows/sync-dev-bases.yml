@@ -45,7 +45,7 @@ jobs:
           }
 
           failed=""
-          for branch in dev-trilium dev-mcphub dev-calibre dev-inbox-zero; do
+          for branch in dev-trilium dev-mcphub dev-calibre dev-inbox-zero dev-proton-bridge; do
             if ! git ls-remote --exit-code --heads origin "${branch}" >/dev/null 2>&1; then
               echo "${branch} does not exist yet; skipping"
               continue
@@ -74,6 +74,7 @@ jobs:
               dev-mcphub) workflow=validate-mcphub.yml ;;
               dev-calibre) workflow=validate-calibre-aio.yml ;;
               dev-inbox-zero) workflow=validate-inbox-zero.yml ;;
+              dev-proton-bridge) workflow=validate-proton-bridge.yml ;;
             esac
             gh workflow run "${workflow}" --ref "${branch}" || failed+=" ${branch}(validation)"
           done

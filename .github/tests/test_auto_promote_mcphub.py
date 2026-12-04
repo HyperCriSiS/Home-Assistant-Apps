@@ -174,7 +174,8 @@ class CiTests(unittest.TestCase):
                       if step["name"] == "Sync app development branches")
         for branch, name in (("dev-trilium", "validate.yml"), ("dev-mcphub", "validate-mcphub.yml"),
                              ("dev-calibre", "validate-calibre-aio.yml"),
-                             ("dev-inbox-zero", "validate-inbox-zero.yml")):
+                             ("dev-inbox-zero", "validate-inbox-zero.yml"),
+                             ("dev-proton-bridge", "validate-proton-bridge.yml")):
             self.assertIn(f"{branch}) workflow={name}", script)
             self.assertIn(branch, script.split("for branch in", 1)[1].split("\n", 1)[0])
         self.assertIn('gh workflow run "${workflow}" --ref "${branch}"', script)
@@ -182,7 +183,7 @@ class CiTests(unittest.TestCase):
     def test_release_gates_count_push_and_dispatch_runs_only(self):
         text = (Path(__file__).resolve().parents[2] / ".github/workflows/promote.yml").read_text()
         self.assertNotIn("--event push", text)
-        self.assertEqual(text.count('select(.event == "push" or .event == "workflow_dispatch")'), 4)
+        self.assertEqual(text.count('select(.event == "push" or .event == "workflow_dispatch")'), 5)
         # A shell line continuation must end its line; an option after it is
         # passed to gh as a stray argument and the gate fails with usage text.
         import re
