@@ -1,0 +1,100 @@
+---
+name: HAOS Proton Bridge test
+run-name: >-
+  HAOS Proton Bridge test ${{ inputs.sha || github.sha }}${{ inputs.prebuilt && ' prebuilt' || '' }}
+
+# Installs Proton Bridge in a disposable Home Assistant OS VM, restarts it,
+# backs it up and checks that the backup holds the vault and message store
+# but none of the caches, logs and per-start files in backup_exclude.
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "Exact commit to test (default: the dispatched ref)"
+        type: string
+        required: false
+      prebuilt:
+        description: "Install the public GHCR image instead of building the commit in the VM"
+        type: boolean
+        default: true
+  pull_request:
+    paths:
+      - "Proton Bridge/config.yaml"
+      - ".github/workflows/haos-proton-bridge.yml"
+      - ".github/scripts/haos-qemu-proton-bridge.sh"
+      - ".github/scripts/check-proton-bridge-backup.py"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: haos-proton-bridge-${{ inputs.sha || github.ref }}-${{ inputs.prebuilt || false }}
+  cancel-in-progress: false
+
+jobs:
+  haos:
+    name: Test Proton Bridge and its backup in Home Assistant OS
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      TEST_SHA: ${{ inputs.sha || '' }}
+    steps:
+      # The harness always comes from the triggering ref; only the App folder
+      # is taken from the tested commit. The job has no secrets and read access.
+      - name: Check out test harness
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Extract the tested App source
+        id: source
+        run: |
+          set -euo pipefail
+          sha="${TEST_SHA:-$(git rev-parse HEAD)}"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "Invalid commit SHA" >&2; exit 1; }
+          git cat-file -e "${sha}^{commit}" || git fetch --no-tags origin "$sha"
+          # main carries this workflow before the first release adds the App
+          # folder; there is nothing to test then.
+          if ! git cat-file -e "${sha}:Proton Bridge/config.yaml" 2>/dev/null; then
+            echo "No Proton Bridge App in ${sha}; skipping"
+            exit 0
+          fi
+          echo "app=true" >> "$GITHUB_OUTPUT"
+          mkdir -p "$RUNNER_TEMP/source"
+          git archive "$sha" "Proton Bridge" | tar -x -C "$RUNNER_TEMP/source"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Find latest stable Home Assistant OS
+        id: haos
+        if: steps.source.outputs.app == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The newest stable release that ships the OVA image.
+          # shellcheck disable=SC2016  # $t is a jq variable
+          version="$(gh api repos/home-assistant/operating-system/releases?per_page=100 --jq '[.[]
+            | select(.prerelease | not) | .tag_name as $t
+            | select(any(.assets[]; .name == "haos_ova-\($t).qcow2.xz"))][0].tag_name')"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+$ ]] || { echo "Unexpected HAOS release $version" >&2; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Free disk space and install QEMU
+        if: steps.source.outputs.app == 'true'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf rsync socat
+          python3 -m pip install --user --break-system-packages websockets==13.1
+          ls -l /dev/kvm
+
+      - name: Boot Home Assistant OS, install, restart and back up Proton Bridge
+        if: steps.source.outputs.app == 'true'
+        env:
+          HAOS_VERSION: ${{ steps.haos.outputs.version }}
+          SHA: ${{ steps.source.outputs.sha }}
+          # Pull requests test the unpublished commit; a dispatch defaults to
+          # the published image, the path real installations take.
+          HAOS_PREBUILT_IMAGE: ${{ github.event_name == 'workflow_dispatch' && inputs.prebuilt && 'true' || 'false' }}
+        run: bash .github/scripts/haos-qemu-proton-bridge.sh "$RUNNER_TEMP/source/Proton Bridge" "$SHA"
