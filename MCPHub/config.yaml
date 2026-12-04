@@ -1,6 +1,6 @@
 ---
-name: "MCPHub (Dev)"
-version: "v2026.12.03-dev.299"
+name: "MCPHub"
+version: "v2026.12.03"
 image: "ghcr.io/hypercrisis/mcphub"
 slug: mcphub
 description: >-
