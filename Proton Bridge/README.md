@@ -90,7 +90,7 @@ The App has no options. Everything is set in the sidebar page. Ports and their p
 
 ## 💾 Data and backups
 
-Bridge's vault with the account sessions, the local keychain that protects it and the message cache are stored in the App data and included in Home Assistant backups. The App uses **cold backups**: Home Assistant stops Bridge briefly so the cache databases are captured consistently. Caches, logs and files Bridge rewrites at every start are left out.
+Bridge's vault with the account sessions and the local keychain that protects it are stored in the App data and included in Home Assistant backups. The App uses **cold backups**: Home Assistant stops Bridge briefly while they are copied. The message store, which grows with the mailbox, lives in `/share/proton_bridge` and stays out of App backups; after a restore without it, Bridge downloads the mailbox again. Caches, logs and files Bridge rewrites at every start are left out as well.
 
 ## 🩺 Troubleshooting
 

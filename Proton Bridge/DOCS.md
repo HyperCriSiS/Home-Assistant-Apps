@@ -43,10 +43,13 @@ Bridge serves decrypted mail on these ports, protected by the Bridge password. O
 | --- | --- | --- |
 | `/data/home/.config/protonmail/bridge-v3` | Bridge vault with the account sessions and settings | yes |
 | `/data/home/.gnupg`, `/data/home/.password-store` | Local keychain that holds the vault key | yes |
-| `/data/home/.local/share/protonmail/bridge-v3` | Message store (`gluon`) | yes, except `logs` and `updates` |
+| `/share/proton_bridge/<host name>/gluon`, `.../imap-sync` | Message store and its sync state | no |
+| `/data/home/.local/share/protonmail/bridge-v3` | Logs and update downloads | no |
 | `/data/home/.cache` | Feature flags and metrics Bridge fetches again | no |
 
-Backups are **cold**: Home Assistant stops Bridge while the backup is created. The vault cannot be opened without the keychain, so restore the backup as a whole. The message cache grows with the mailbox; it can be several gigabytes for a large account.
+Backups are **cold**: Home Assistant stops Bridge while the backup is created. The vault cannot be opened without the keychain, so restore the backup as a whole.
+
+The message store grows with the mailbox and can be several gigabytes for a large account, so it lives in `/share`, in a folder named after the App's host name. App backups leave it out. When it is missing after a restore or on a new system, Bridge downloads the mailbox again and the mail clients see it once the synchronization has finished. A full Home Assistant backup includes `/share` unless you leave the **Share** folder out.
 
 ## 🩺 Troubleshooting
 

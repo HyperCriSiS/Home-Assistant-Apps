@@ -20,7 +20,7 @@ panel_admin: true
 startup: services
 boot: auto
 watchdog: "tcp://[HOST]:9143"
-# Bridge keeps its message cache in SQLite databases.
+# Stop Bridge while its vault is copied.
 backup: cold
 # Left out: caches, logs, update downloads, the gRPC address and token written
 # at every start, the desktop autostart entry and gpg-agent sockets.
@@ -32,6 +32,10 @@ backup_exclude:
   - "home/.gnupg/S.*"
   - "home/.local/share/protonmail/bridge-v3/logs/*"
   - "home/.local/share/protonmail/bridge-v3/updates/*"
+# The message store lives in /share (see run.sh), outside the App backup.
+map:
+  - type: share
+    read_only: false
 # Bridge needs time to close its databases; the default is 10 seconds.
 timeout: 30
 ingress: true
