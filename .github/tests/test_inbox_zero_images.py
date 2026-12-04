@@ -54,8 +54,9 @@ class InboxZeroImagesTest(unittest.TestCase):
         self.assertEqual(validate['jobs']['base']['uses'], './.github/workflows/build-inbox-zero-base.yml')
         self.assertEqual(validate['jobs']['build']['needs'], ['pin', 'base'])
         # main has no App folder before the first release: nothing may run there.
+        # request-merge only runs for automation/* branches.
         for name, job in validate['jobs'].items():
-            if name != 'pin':
+            if name not in {'pin', 'request-merge'}:
                 self.assertEqual(job['if'], "needs.pin.outputs.commit != ''", name)
 
     def test_dev_store_waits_for_public_tested_images(self):
