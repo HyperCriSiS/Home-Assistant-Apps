@@ -188,4 +188,6 @@ for expected in \
     exit 1
   fi
 done
+# Trilium itself confirms that it applied the proxy setting.
+docker logs "${APP_CONTAINER}" 2>&1 | grep -q 'Trusted reverse proxy: 172.30.32.0/23'
 assert_clean_logs

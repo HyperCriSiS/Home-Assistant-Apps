@@ -1,7 +1,8 @@
 #!/bin/sh
 # Applies the Home Assistant App options as Trilium environment variables and
-# then starts Trilium with the upstream start script. Trilium reads these
-# variables before its config.ini, so the App options always win.
+# then starts Trilium with the upstream start script. A variable overrides the
+# same key in config.ini, so only values that differ from Trilium's default are
+# set; an existing config.ini keeps working while the options stay at default.
 set -eu
 
 options="${TRILIUM_DATA_DIR:-/home/node/trilium-data}/options.json"
@@ -13,21 +14,21 @@ if [ -f "${options}" ]; then
 import { readFileSync } from "node:fs";
 
 const options = JSON.parse(readFileSync(process.argv[2], "utf8"));
+// [option, variable, Trilium default, conversion]
 const settings = [
-  ["log_retention_days", "TRILIUM_LOGGING_RETENTIONDAYS", (days) => days],
-  ["session_days", "TRILIUM_SESSION_COOKIEMAXAGE", (days) => days * 86400],
-  ["backend_scripting", "TRILIUM_SECURITY_BACKEND_SCRIPTING_ENABLED", (on) => on],
-  ["sql_console", "TRILIUM_SECURITY_SQL_CONSOLE_ENABLED", (on) => on],
+  ["log_retention_days", "TRILIUM_LOGGING_RETENTIONDAYS", 90, (days) => days],
+  ["session_days", "TRILIUM_SESSION_COOKIEMAXAGE", 21, (days) => days * 86400],
+  ["backend_scripting", "TRILIUM_SECURITY_BACKEND_SCRIPTING_ENABLED", false, (on) => on],
+  ["sql_console", "TRILIUM_SECURITY_SQL_CONSOLE_ENABLED", false, (on) => on],
   // Every App on the internal Home Assistant network, not only Ingress.
-  ["trust_internal_proxies", "TRILIUM_NETWORK_TRUSTEDREVERSEPROXY", (on) => (on ? "172.30.32.0/23" : null)],
+  ["trust_internal_proxies", "TRILIUM_NETWORK_TRUSTEDREVERSEPROXY", false, () => "172.30.32.0/23"],
 ];
 
-for (const [key, name, convert] of settings) {
+for (const [key, name, fallback, convert] of settings) {
   const value = options[key];
   if (!Number.isInteger(value) && typeof value !== "boolean") continue;
-  const converted = convert(value);
-  if (converted === null) continue;
-  console.log(`export ${name}='${converted}'`);
+  if (value === fallback) continue;
+  console.log(`export ${name}='${convert(value)}'`);
   console.error(`App option ${key}: ${value}`);
 }
 EOF

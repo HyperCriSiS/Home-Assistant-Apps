@@ -7,7 +7,8 @@
 3. Change the options below only when you need them. The defaults match Trilium's own defaults.
 
 The container follows the Home Assistant system timezone. Options take effect after a restart of
-the App.
+the App. An option overrides the same setting in Trilium's `config.ini` only when it differs from
+Trilium's default.
 
 ## ⚙️ App options
 
@@ -66,7 +67,8 @@ direct paths to Trilium:
   Proxy Manager or Caddy with a TLS certificate forwards to `http://83d84113-trilium:8080` over
   the internal Home Assistant network. Port `8080` stays closed. Enable
   [`trust_internal_proxies`](https://github.com/HyperCriSiS/Home-Assistant-Apps/blob/main/TriliumNext%20Notes/DOCS.md#trust_internal_proxies)
-  so Trilium sees the real client addresses.
+  so Trilium sees the real client addresses. A proxy App that runs in the host network cannot
+  resolve this hostname; point it at the host port instead.
 
 The hostname `83d84113-trilium` applies to the stable repository. Installations added through the
 former `Home-Assistant-Addons` URL use `75051d58-trilium`. In other cases, take the App slug from
@@ -89,7 +91,8 @@ the SQLite database is always captured in a consistent state.
 
 ## 🩺 Troubleshooting
 
-- The App log lists the applied options at startup, for example `App option session_days: 21`.
+- The App log lists every option that differs from Trilium's default at startup, for example
+  `App option session_days: 30`.
 - If the App does not start after you changed an option, set the option back and check the App
   log.
 - If a sync client cannot connect, check that port `8080/tcp` or the reverse proxy is set up as

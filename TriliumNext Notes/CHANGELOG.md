@@ -6,7 +6,7 @@ Trilium itself stays at v0.108.0.
 
 ### Added
 
-- New App options for server-side settings that Trilium only reads from its configuration: `backend_scripting` and `sql_console` (both off, as in Trilium), `session_days` (21) and `trust_internal_proxies` (off) for reverse proxy Apps such as Nginx Proxy Manager. The App log lists the applied values at startup.
+- New App options for server-side settings that Trilium only reads from its configuration: `backend_scripting` and `sql_console` (both off, as in Trilium), `session_days` (21) and `trust_internal_proxies` (off) for reverse proxy Apps such as Nginx Proxy Manager. The App log lists every value that differs from Trilium's default; only those override a setting in Trilium's `config.ini`.
 - A documentation page with every option and the two ways to sync the Trilium desktop and mobile apps: the host port in the local network or a reverse proxy App with TLS.
 
 ### Changed

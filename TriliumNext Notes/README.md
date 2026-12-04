@@ -63,7 +63,7 @@ Ingress is enabled by default. Direct access on port `8080` is disabled by defau
 
 The Trilium desktop and mobile apps cannot sync through Ingress, because every Ingress request needs a Home Assistant login. Two ways work:
 
-- **Local network:** enable the host port `8080` under **Settings → Apps → Trilium Notes → Configuration → Network** and use `http://<Home Assistant address>:8080` as the sync server.
+- **Local network:** enter a host port for `8080/tcp` under **Settings → Apps → Trilium Notes → Configuration → Network**, for example `8080`, and use `http://<Home Assistant address>:<port>` as the sync server.
 - **Encrypted, also on the road (recommended):** a reverse proxy App such as Nginx Proxy Manager forwards to Trilium over the internal Home Assistant network. Port `8080` stays closed.
 
 The [sync section of the documentation](https://github.com/HyperCriSiS/Home-Assistant-Apps/blob/main/TriliumNext%20Notes/DOCS.md#-desktop-and-mobile-sync) describes both setups.

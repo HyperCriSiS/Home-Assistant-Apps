@@ -1,4 +1,8 @@
 """Guards of the Trilium App options and their startup script."""
+import json
+import shutil
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -33,6 +37,27 @@ class TriliumOptionsTests(unittest.TestCase):
         dockerfile = (APP / "Dockerfile").read_text(encoding="utf-8")
         self.assertIn('CMD ["sh", "/usr/local/bin/ha-start.sh"]', dockerfile)
         self.assertIn("exec sh ./start-docker.sh", self.script)
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_only_values_off_the_trilium_default_are_exported(self):
+        program = self.script.split("<<'EOF'\n", 1)[1].split("\nEOF\n", 1)[0]
+
+        def exports(options):
+            with tempfile.TemporaryDirectory() as folder:
+                path = Path(folder) / "options.json"
+                path.write_text(json.dumps(options), encoding="utf-8")
+                return subprocess.run(
+                    ["node", "--input-type=module", "-", str(path)], input=program,
+                    capture_output=True, text=True, check=True,
+                ).stdout.splitlines()
+
+        # Defaults leave Trilium's config.ini in charge.
+        self.assertEqual(exports(self.config["options"]), [])
+        changed = dict(self.config["options"], session_days=2, sql_console=True)
+        self.assertEqual(exports(changed), [
+            "export TRILIUM_SESSION_COOKIEMAXAGE='172800'",
+            "export TRILIUM_SECURITY_SQL_CONSOLE_ENABLED='true'",
+        ])
 
 
 if __name__ == "__main__":
