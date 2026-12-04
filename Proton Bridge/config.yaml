@@ -22,8 +22,16 @@ boot: auto
 watchdog: "tcp://[HOST]:9143"
 # Bridge keeps its message cache in SQLite databases.
 backup: cold
+# Left out: caches, logs, update downloads, the gRPC address and token written
+# at every start, the desktop autostart entry and gpg-agent sockets.
+# tests/test_app.py and the HAOS backup test keep this list and the backup in step.
 backup_exclude:
-  - "home/.local/share/protonmail/bridge-v3/logs"
+  - "home/.cache/*"
+  - "home/.config/autostart/*"
+  - "home/.config/protonmail/bridge-v3/grpc*ServerConfig.json"
+  - "home/.gnupg/S.*"
+  - "home/.local/share/protonmail/bridge-v3/logs/*"
+  - "home/.local/share/protonmail/bridge-v3/updates/*"
 # Bridge needs time to close its databases; the default is 10 seconds.
 timeout: 30
 ingress: true
