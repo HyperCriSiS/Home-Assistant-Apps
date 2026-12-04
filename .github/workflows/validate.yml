@@ -190,3 +190,17 @@ jobs:
           docker ps -a || true
           docker network ls || true
           docker volume ls || true
+
+  # Dispatched validation runs raise no workflow_run event and the hourly
+  # schedule is often delayed, so let merge-due act on the result at once.
+  request-merge:
+    needs: validate
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && startsWith(github.ref_name, 'automation/') }}
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+    steps:
+      - name: Start the merge-due run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run merge-due-updates.yml --repo "$GITHUB_REPOSITORY" --ref main

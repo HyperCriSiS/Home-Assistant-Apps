@@ -55,6 +55,35 @@ class HoldTests(unittest.TestCase):
             mod.gh = original
 
 
+class ValidationStateTests(unittest.TestCase):
+    def state(self, status, jobs):
+        run = {"id": 9, "head_sha": "a" * 40, "head_branch": "b", "actor": {"login": mod.BOT},
+               "head_repository": {"full_name": REPO}, "status": status,
+               "conclusion": "success" if status == "completed" else None, "created_at": "x"}
+        original = mod.api
+        mod.api = lambda endpoint: {"jobs": jobs} if "/jobs" in endpoint else {"workflow_runs": [run]}
+        try:
+            return mod.validation_state(REPO, mod.KINDS[0], "b", "a" * 40)
+        finally:
+            mod.api = original
+
+    def job(self, name, status="completed", conclusion="success"):
+        return {"name": name, "status": status, "conclusion": conclusion}
+
+    def test_run_waiting_only_on_request_merge_counts(self):
+        jobs = [self.job("validate"), self.job("publish", conclusion="skipped"),
+                self.job("request-merge", "in_progress", None)]
+        self.assertEqual(self.state("in_progress", jobs), "success")
+
+    def test_failed_job_before_request_merge_fails(self):
+        jobs = [self.job("validate", conclusion="failure"), self.job("request-merge", "in_progress", None)]
+        self.assertEqual(self.state("in_progress", jobs), "failed")
+
+    def test_run_without_request_merge_job_yet_is_running(self):
+        self.assertEqual(self.state("in_progress", [self.job("validate", "in_progress", None)]), "running")
+        self.assertEqual(self.state("in_progress", [self.job("pin")]), "running")
+
+
 class ClassifyTests(unittest.TestCase):
     def test_known_update_branches(self):
         cases = {
