@@ -8,13 +8,17 @@
     "tree": "66b51c18416cb20843275c22be493e29840a2888"
   },
   "mcphub": {
-    "fingerprint": "a96590631341fcd1dea8efc96a761aa5c4a18f82e34b2c396e998a3c90ed7e8b",
-    "revision": 305,
+    "fingerprint": "2ec1742cb171676c9ec45d960d4b945ea6a701a2dcaa92362ba81d7d6f63d316",
+    "revision": 306,
     "tree": "5ac6d1be365d297e1aceed61487324c70d58b35e"
   },
   "plextraktsync": {
     "revision": 160,
     "tree": "3e6df9efbafcaa7df86453dd25eea6dbc70932b9"
+  },
+  "proton-bridge": {
+    "revision": 306,
+    "tree": "d7ca6bfe65d1893a2673e1b75778c4a6e2248cf2"
   },
   "trilium": {
     "revision": 285,

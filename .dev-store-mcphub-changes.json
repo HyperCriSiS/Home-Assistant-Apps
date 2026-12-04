@@ -1,5 +1,17 @@
 [
   {
+    "revision": 306,
+    "version": "v2026.12.03-1-dev.306",
+    "source_sha": "cfa1e4a90470c99c20f306ce6dc5f1a84972dbaa",
+    "baseline": false,
+    "commits": [
+      {
+        "sha": "cfa1e4a90470c99c20f306ce6dc5f1a84972dbaa",
+        "subject": "Merge remote-tracking branch 'origin/main' into dev-mcphub"
+      }
+    ]
+  },
+  {
     "revision": 305,
     "version": "v2026.12.03-1-dev.305",
     "source_sha": "99b5991c565f54d34c7748f7089fab4e2ddadfca",
