@@ -1,8 +1,8 @@
 # Changelog
 
-## v2026.12.03-1-dev.304
+## v2026.12.03-1-dev.305
 
 ### Commits in this Dev build
 
-- [`293048f`](https://github.com/HyperCriSiS/Home-Assistant-Apps/commit/293048f8e9d3b20fff6b4e4eb10ba6f9d976c2f5) chore(mcphub): update OpenAI tunnel client (#272)
-- [`a53a3d2`](https://github.com/HyperCriSiS/Home-Assistant-Apps/commit/a53a3d2356b39815b9d75794c4b85f4596529475) release(mcphub): validated candidate (#275)
+- [`99b5991`](https://github.com/HyperCriSiS/Home-Assistant-Apps/commit/99b5991c565f54d34c7748f7089fab4e2ddadfca) Merge remote-tracking branch 'origin/main' into dev-mcphub
+- [`e097bca`](https://github.com/HyperCriSiS/Home-Assistant-Apps/commit/e097bca05563780fd1cb938b883a72f06d5a094e) ci: merge validated update PRs as soon as validation finishes (#276)
