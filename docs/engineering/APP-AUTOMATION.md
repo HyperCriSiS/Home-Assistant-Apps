@@ -40,12 +40,12 @@ and the development store are still synced.
 
 | Setting | Value | Where it lives |
 | --- | --- | --- |
-| Update check | hourly: `7 * * * *` (MCPHub), `17 * * * *` (Trilium), `27 * * * *` (Calibre), `37 * * * *` (MCPHub tunnel clients), `47 * * * *` (Inbox Zero) | `update-*.yml` |
+| Update check | hourly: `7 * * * *` (MCPHub), `17 * * * *` (Trilium), `27 * * * *` (Calibre), `37 * * * *` (MCPHub tunnel clients), `47 * * * *` (Inbox Zero), `57 * * * *` (Proton Bridge) | `update-*.yml` |
 | Bot PR merge delay into `dev-<app>` | none, merged once validation passed for the exact HEAD (`DELAY = 0`) | `merge_due_updates.py` `DELAY` |
 | Due-update merge check | hourly, `23 * * * *` | `merge-due-updates.yml` |
 | Minimum upstream release age | none for stable releases (`COMMIT_AGE` 24 hours for Inbox Zero, which follows fork commits) | `auto_promote_*.py` `RELEASE_AGE` |
 | Soak time on `dev-<app>` before release | 3 hours after the newest update reached the branch | `auto_promote_*.py` `SOAK` |
-| Promotion check | hourly, offset per App: `43 * * * *` (MCPHub), `48 * * * *` (Calibre), `53 * * * *` (Trilium), `57 * * * *` (Inbox Zero) | `auto-promote-*.yml` |
+| Promotion check | hourly, offset per App: `43 * * * *` (MCPHub), `48 * * * *` (Calibre), `53 * * * *` (Trilium), `57 * * * *` (Inbox Zero), `59 * * * *` (Proton Bridge) | `auto-promote-*.yml` |
 | Release agent | `repair-app-updates.yml` runs a coding agent for every due release and when an update, validation or promotion run fails or a bot PR is stuck; needs the repository secret `CLAUDE_CODE_OAUTH_TOKEN`; `APP_REPAIR=false` switches it off and restores the built-in merge | `repair-app-updates.yml`, repository secrets and variables |
 | Promotion switch | repository variable `<APP>_AUTO_PROMOTE=true` | repository settings, variables |
 | Pause one PR | label `hold` on the update or release PR | GitHub labels |
@@ -65,6 +65,7 @@ then skips silently every hour until a manual release has been made.
 | MCPHub | `update-mcphub.yml`, `update-mcphub-tunnel-clients.yml` | yes | `auto-promote-mcphub.yml`, `MCPHUB_AUTO_PROMOTE` | published to GHCR before the merge |
 | Calibre AIO | `update-calibre-aio.yml` | on `dev-calibre` only | `auto-promote-calibre.yml`, `CALIBRE_AUTO_PROMOTE`, on `dev-calibre` only | published to GHCR before the merge |
 | Inbox Zero | `update-inbox-zero.yml` | yes | `auto-promote-inbox-zero.yml`, `INBOX_ZERO_AUTO_PROMOTE` | published to GHCR before the merge, on top of `inbox-zero-base:<commit>` built by `build-inbox-zero-base.yml` |
+| Proton Bridge | `update-proton-bridge.yml` | yes | `auto-promote-proton-bridge.yml`, `PROTON_BRIDGE_AUTO_PROMOTE` | published to GHCR before the merge |
 
 "On `dev-calibre` only" means the files exist on the development branch but not
 yet on `main`. They become active with the next manual Calibre release and the
