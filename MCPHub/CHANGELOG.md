@@ -1,13 +1,8 @@
 # Changelog
 
-## v2026.12.03
-
-### Changed
-
-- Updated MCPHub from 1.3.4 to 1.3.5.
-
-## v2026.12.02
+## v2026.12.03-1-dev.304
 
 ### Commits in this Dev build
 
-- [`8e57ee5`](https://github.com/HyperCriSiS/Home-Assistant-Apps/commit/8e57ee508e281a6f58eb1a29044df0b2c9975b6f) chore(mcphub): update upstream to 1.3.5 (#270)
+- [`293048f`](https://github.com/HyperCriSiS/Home-Assistant-Apps/commit/293048f8e9d3b20fff6b4e4eb10ba6f9d976c2f5) chore(mcphub): update OpenAI tunnel client (#272)
+- [`a53a3d2`](https://github.com/HyperCriSiS/Home-Assistant-Apps/commit/a53a3d2356b39815b9d75794c4b85f4596529475) release(mcphub): validated candidate (#275)

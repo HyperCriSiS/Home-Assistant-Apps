@@ -1,5 +1,21 @@
 [
   {
+    "revision": 304,
+    "version": "v2026.12.03-1-dev.304",
+    "source_sha": "293048f8e9d3b20fff6b4e4eb10ba6f9d976c2f5",
+    "baseline": false,
+    "commits": [
+      {
+        "sha": "293048f8e9d3b20fff6b4e4eb10ba6f9d976c2f5",
+        "subject": "chore(mcphub): update OpenAI tunnel client (#272)"
+      },
+      {
+        "sha": "a53a3d2356b39815b9d75794c4b85f4596529475",
+        "subject": "release(mcphub): validated candidate (#275)"
+      }
+    ]
+  },
+  {
     "revision": 299,
     "version": "v2026.12.03-dev.299",
     "source_sha": "8e57ee508e281a6f58eb1a29044df0b2c9975b6f",
