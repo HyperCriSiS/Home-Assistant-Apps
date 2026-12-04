@@ -80,6 +80,9 @@ class State:
             if group is None:
                 return
             inner = getattr(event, group)
+            if group == "genericError":  # the only group without an inner oneof
+                self.on_genericError(None, inner)
+                return
             kind = inner.WhichOneof("event")
             if kind is None:
                 return
@@ -109,7 +112,9 @@ class State:
             self.reset_login()
         elif kind == "error":
             name = bridge_pb2.LoginErrorType.Name(data.type)
-            text = LOGIN_ERRORS.get(name, data.message or "Sign-in failed.")
+            # Bridge reports unclassified failures (network, rate limits) as
+            # USERNAME_PASSWORD_ERROR with its own text; prefer that text.
+            text = data.message or LOGIN_ERRORS.get(name, "Sign-in failed.")
             if name in RETRY_STEP:
                 self.login.update(step=RETRY_STEP[name], error=text)
             else:
@@ -154,12 +159,15 @@ class Bridge:
         self.stub = None
         self.metadata = ()
         self.version = ""
+        self.stopping = threading.Event()
 
     def start(self, timeout=120):
         SERVER_CONFIG.unlink(missing_ok=True)
         self.process = subprocess.Popen(BRIDGE)
         deadline = time.monotonic() + timeout
         while not SERVER_CONFIG.exists() or not SERVER_CONFIG.stat().st_size:
+            if self.stopping.is_set():
+                raise RuntimeError("Stopped while Bridge was starting")
             if self.process.poll() is not None or time.monotonic() > deadline:
                 raise RuntimeError("Bridge did not start its gRPC service")
             time.sleep(0.5)
@@ -190,24 +198,28 @@ class Bridge:
         return getattr(self.stub, method)(request, metadata=self.metadata, timeout=timeout)
 
     def stream_events(self):
+        # Bridge quits when its stream client goes away, so the stream is never
+        # reopened: the App exits with Bridge and Home Assistant restarts it.
         request = bridge_pb2.EventStreamRequest(ClientPlatform="Home Assistant")
-        while self.process.poll() is None:
-            try:
-                for event in self.stub.RunEventStream(request, metadata=self.metadata):
+        try:
+            for event in self.stub.RunEventStream(request, metadata=self.metadata):
+                try:
                     self.state.apply(event)
-            except grpc.RpcError as error:
-                if self.process.poll() is None:
-                    print(f"[WARN] Bridge event stream ended: {error.code().name}", flush=True)
-                    time.sleep(2)
+                except Exception as error:  # noqa: BLE001 - one odd event must not stop the stream
+                    print(f"[WARN] Ignored a Bridge event: {type(error).__name__}", flush=True)
+        except grpc.RpcError as error:
+            if not self.stopping.is_set():
+                print(f"[WARN] Bridge event stream ended: {error.code().name}", flush=True)
 
     def stop(self):
         if self.process and self.process.poll() is None:
             try:
-                self.call("Quit", timeout=5)
-                self.process.wait(timeout=20)
+                # Stays below the App's 30 second stop timeout.
+                self.call("Quit", timeout=3)
+                self.process.wait(timeout=15)
             except (grpc.RpcError, subprocess.TimeoutExpired):
                 self.process.terminate()
-                self.process.wait(timeout=10)
+                self.process.wait(timeout=5)
 
     # Page actions ---------------------------------------------------------
 
@@ -242,12 +254,21 @@ class Bridge:
         user = self.call("GetUser", wrappers_pb2.StringValue(value=user_id))
         return {"addresses": list(user.addresses), "password": user.password.decode("utf-8")}
 
+    def login_call(self, method, request):
+        """A failed sign-in call ends the flow, so the page never waits forever."""
+        try:
+            self.call(method, request)
+        except grpc.RpcError:
+            with self.state.lock:
+                self.state.reset_login("Bridge did not accept the sign-in request. Try again.")
+            raise
+
     def login(self, username, password):
         with self.state.lock:
             self.state.reset_login()
             self.state.login.update(step="pending", username=username)
             self.state.login_password = password
-        self.call("Login", bridge_pb2.LoginRequest(username=username, password=encode(password)))
+        self.login_call("Login", bridge_pb2.LoginRequest(username=username, password=encode(password)))
 
     def login_hv(self):
         """Repeat the sign-in after the human verification was solved in the browser."""
@@ -257,13 +278,13 @@ class Bridge:
         if password is None:
             raise ValueError("Start the sign-in again.")
         request = bridge_pb2.LoginRequest(username=username, password=encode(password), useHvDetails=True)
-        self.call("Login", request)
+        self.login_call("Login", request)
 
     def login_step(self, method, secret):
         with self.state.lock:
             username = self.state.login["username"]
             self.state.login.update(step="pending", error="")
-        self.call(method, bridge_pb2.LoginRequest(username=username, password=encode(secret)))
+        self.login_call(method, bridge_pb2.LoginRequest(username=username, password=encode(secret)))
 
     def login_abort(self):
         with self.state.lock:
@@ -380,23 +401,30 @@ def make_handler(bridge):
 def main():
     state = State()
     bridge = Bridge(state)
-    bridge.start()
-    print(f"[INFO] Proton Mail Bridge {bridge.version} is running", flush=True)
     server = ThreadingHTTPServer(("0.0.0.0", UI_PORT), make_handler(bridge))
     server.daemon_threads = True
-    stopping = threading.Event()
 
+    # Installed before Bridge starts, so a stop during the start closes Bridge cleanly.
     def shutdown(*_):
-        if not stopping.is_set():
-            stopping.set()
+        if not bridge.stopping.is_set():
+            bridge.stopping.set()
             threading.Thread(target=server.shutdown, daemon=True).start()
 
     signal.signal(signal.SIGTERM, shutdown)
     signal.signal(signal.SIGINT, shutdown)
+    try:
+        bridge.start()
+    except RuntimeError:
+        if not bridge.stopping.is_set():
+            raise
+    if bridge.stopping.is_set():
+        bridge.stop()
+        return
+    print(f"[INFO] Proton Mail Bridge {bridge.version} is running", flush=True)
 
     def watch():
         bridge.process.wait()
-        if not stopping.is_set():
+        if not bridge.stopping.is_set():
             print(f"[ERROR] Bridge exited with code {bridge.process.returncode}", flush=True)
             os._exit(1)
 

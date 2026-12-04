@@ -54,6 +54,15 @@ class StateTests(unittest.TestCase):
         self.assertEqual(self.state.login["error"], "Incorrect email address or password.")
         self.assertIsNone(self.state.login_password)
 
+    def test_bridge_text_is_preferred_for_unclassified_errors(self):
+        self.state.apply(login_event(error=pb.LoginErrorEvent(type=pb.USERNAME_PASSWORD_ERROR,
+                                                              message="Too many requests")))
+        self.assertEqual(self.state.login["error"], "Too many requests")
+
+    def test_generic_error_has_no_inner_oneof(self):
+        self.state.apply(event(genericError=pb.GenericErrorEvent(code=pb.UNKNOWN_ERROR)))
+        self.assertIn("Bridge reported an error", self.state.notices[-1]["text"])
+
     def test_human_verification_keeps_the_password_for_the_retry(self):
         self.state.apply(login_event(hvRequested=pb.LoginHvRequestedEvent(hvUrl="https://verify.proton.me/x")))
         self.assertEqual(self.state.login["step"], "hv")
@@ -91,12 +100,15 @@ class StateTests(unittest.TestCase):
 
 
 class FakeStub:
-    def __init__(self):
+    def __init__(self, fail=()):
         self.calls = []
+        self.fail = fail
 
     def __getattr__(self, method):
         def call(request, metadata=None, timeout=None):
             self.calls.append((method, request))
+            if method in self.fail:
+                raise FakeRpcError()
             if method == "MailServerSettings":
                 return pb.ImapSmtpSettings(imapPort=1143, smtpPort=1025, useSSLForImap=False, useSSLForSmtp=False)
             return None
@@ -114,6 +126,14 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(method, "Login")
         self.assertEqual(base64.b64decode(request.password).decode(), "pä ss")
         self.assertEqual(self.bridge.state.login["step"], "pending")
+
+    def test_failed_sign_in_call_ends_the_flow(self):
+        self.bridge.stub = FakeStub(fail=("Login",))
+        with self.assertRaises(grpc.RpcError):
+            self.bridge.login("max@example.com", "secret")
+        self.assertEqual(self.bridge.state.login["step"], "idle")
+        self.assertIn("did not accept", self.bridge.state.login["error"])
+        self.assertIsNone(self.bridge.state.login_password)
 
     def test_second_factor_uses_the_pending_username(self):
         self.bridge.login("max@example.com", "secret")
