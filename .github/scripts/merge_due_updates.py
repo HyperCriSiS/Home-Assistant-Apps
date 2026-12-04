@@ -38,6 +38,7 @@ from urllib.parse import quote
 
 HOUR = 3600
 DELAY = 0  # a validated update PR reaches dev at once
+REQUEST_MERGE_JOB = "request-merge"  # last job of the validate-*.yml workflows
 BOT = "github-actions[bot]"
 HOLD = "hold"
 SCRIPTS = Path(__file__).resolve().parent
@@ -252,7 +253,16 @@ def validation_state(repository: str, kind: Kind, branch: str, sha: str) -> str:
         return "missing"
     latest = max(matching, key=lambda r: r.get("created_at", ""))
     if latest.get("status") != "completed":
-        return "running"
+        # The last job of a dispatched validation starts this run, so judge the
+        # run by its other jobs once that job exists (all it needs are done).
+        jobs = api(f"repos/{repository}/actions/runs/{latest['id']}/jobs?per_page=100").get("jobs", [])
+        started = any(j.get("name") == REQUEST_MERGE_JOB and j.get("status") in {"in_progress", "completed"}
+                      for j in jobs)
+        others = [j for j in jobs if j.get("name") != REQUEST_MERGE_JOB]
+        if not started or any(j.get("status") != "completed" for j in others):
+            return "running"
+        ok = all(j.get("conclusion") in {"success", "skipped"} for j in others)
+        return "success" if ok else "failed"
     return "success" if latest.get("conclusion") == "success" else "failed"
 
 
