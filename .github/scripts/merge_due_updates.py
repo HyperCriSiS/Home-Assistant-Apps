@@ -2,8 +2,9 @@
 """Merge automated App update pull requests into their development branch.
 
 Bot update PRs (MCPHub upstream, MCPHub OpenAI tunnel-client, Trilium, Calibre
-AIO upstreams, Inbox Zero) are merged into dev-mcphub / dev-trilium /
-dev-calibre / dev-inbox-zero only when all of the following hold:
+AIO upstreams, Inbox Zero, Proton Bridge) are merged into dev-mcphub /
+dev-trilium / dev-calibre / dev-inbox-zero / dev-proton-bridge only when all of
+the following hold:
 
 * the PR was opened by github-actions[bot] from this repository for a known
   automation branch, carries the expected title and is not labelled "hold";
@@ -38,6 +39,7 @@ from urllib.parse import quote
 
 HOUR = 3600
 DELAY = 0  # a validated update PR reaches dev at once
+REQUEST_MERGE_JOB = "request-merge"  # last job of the validate-*.yml workflows
 BOT = "github-actions[bot]"
 HOLD = "hold"
 SCRIPTS = Path(__file__).resolve().parent
@@ -54,6 +56,7 @@ def load(name: str, filename: str):
 tunnel = load("update_mcphub_tunnel_clients", "update-mcphub-tunnel-clients.py")
 trilium = load("update_trilium", "update_trilium.py")
 inbox_zero = load("update_inbox_zero", "update_inbox_zero.py")
+proton_bridge = load("update_proton_bridge", "update_proton_bridge.py")
 
 
 class Kind(NamedTuple):
@@ -74,6 +77,7 @@ class Kind(NamedTuple):
             "mcphub-upstream": f"chore(mcphub): update upstream to {version}",
             "mcphub-tunnel": tunnel.TITLE,
             "trilium": f"chore: update Trilium to {version}",
+            "proton-bridge": f"chore: update Proton Mail Bridge to {version}",
         }[self.name]
 
     def version(self, branch: str) -> str | None:
@@ -118,6 +122,9 @@ KINDS = (
     Kind("inbox-zero", "dev-inbox-zero",
          re.compile(r"automation/inbox-zero-(v[0-9]+\.[0-9]+\.[0-9]+)-([0-9a-f]{40})"),
          "validate-inbox-zero.yml", inbox_zero.UPDATE_FILES),
+    Kind("proton-bridge", "dev-proton-bridge",
+         re.compile(r"automation/proton-bridge-(v[0-9]+\.[0-9]+\.[0-9]+)"),
+         "validate-proton-bridge.yml", proton_bridge.UPDATE_FILES),
 )
 
 
@@ -226,6 +233,11 @@ def write_update(kind: Kind, version: str, today: date, worktree: str) -> None:
             updated = updated if changed else None
         elif kind.name == "inbox-zero":
             updated = inbox_zero.render(current, *version.split(" "), today)
+        elif kind.name == "proton-bridge":
+            # Resolve the tag commit and package checksum on GitHub again
+            # instead of trusting the values in the pull request.
+            bridge = version.removeprefix("v")
+            updated = proton_bridge.render(current, bridge, *proton_bridge.resolve(bridge), today)
         else:
             updated = trilium.render(current, version, today)
         if updated is None:
@@ -252,7 +264,16 @@ def validation_state(repository: str, kind: Kind, branch: str, sha: str) -> str:
         return "missing"
     latest = max(matching, key=lambda r: r.get("created_at", ""))
     if latest.get("status") != "completed":
-        return "running"
+        # The last job of a dispatched validation starts this run, so judge the
+        # run by its other jobs once that job exists (all it needs are done).
+        jobs = api(f"repos/{repository}/actions/runs/{latest['id']}/jobs?per_page=100").get("jobs", [])
+        started = any(j.get("name") == REQUEST_MERGE_JOB and j.get("status") in {"in_progress", "completed"}
+                      for j in jobs)
+        others = [j for j in jobs if j.get("name") != REQUEST_MERGE_JOB]
+        if not started or any(j.get("status") != "completed" for j in others):
+            return "running"
+        ok = all(j.get("conclusion") in {"success", "skipped"} for j in others)
+        return "success" if ok else "failed"
     return "success" if latest.get("conclusion") == "success" else "failed"
 
 

@@ -15,6 +15,10 @@ spec.loader.exec_module(mod)
 fixture = importlib.util.spec_from_file_location("inbox_zero_fixture", Path(__file__).with_name("test_update_inbox_zero.py"))
 inbox_zero_fixture = importlib.util.module_from_spec(fixture)
 fixture.loader.exec_module(inbox_zero_fixture)
+fixture = importlib.util.spec_from_file_location(
+    "proton_bridge_fixture", Path(__file__).with_name("test_update_proton_bridge.py"))
+proton_bridge_fixture = importlib.util.module_from_spec(fixture)
+fixture.loader.exec_module(proton_bridge_fixture)
 
 REPO = "x/y"
 HOUR = 3600
@@ -55,6 +59,45 @@ class HoldTests(unittest.TestCase):
             mod.gh = original
 
 
+class ValidationStateTests(unittest.TestCase):
+    def state(self, status, jobs):
+        run = {"id": 9, "head_sha": "a" * 40, "head_branch": "b", "actor": {"login": mod.BOT},
+               "head_repository": {"full_name": REPO}, "status": status,
+               "conclusion": "success" if status == "completed" else None, "created_at": "x"}
+        original = mod.api
+        mod.api = lambda endpoint: {"jobs": jobs} if "/jobs" in endpoint else {"workflow_runs": [run]}
+        try:
+            return mod.validation_state(REPO, mod.KINDS[0], "b", "a" * 40)
+        finally:
+            mod.api = original
+
+    def job(self, name, status="completed", conclusion="success"):
+        return {"name": name, "status": status, "conclusion": conclusion}
+
+    def test_run_waiting_only_on_request_merge_counts(self):
+        jobs = [self.job("validate"), self.job("publish", conclusion="skipped"),
+                self.job("request-merge", "in_progress", None)]
+        self.assertEqual(self.state("in_progress", jobs), "success")
+
+    def test_failed_job_before_request_merge_fails(self):
+        jobs = [self.job("validate", conclusion="failure"), self.job("request-merge", "in_progress", None)]
+        self.assertEqual(self.state("in_progress", jobs), "failed")
+
+    def test_run_without_request_merge_job_yet_is_running(self):
+        self.assertEqual(self.state("in_progress", [self.job("validate", "in_progress", None)]), "running")
+        self.assertEqual(self.state("in_progress", [self.job("pin")]), "running")
+
+    def test_pending_request_merge_is_running(self):
+        jobs = [self.job("pin"), self.job("request-merge", "pending", None)]
+        self.assertEqual(self.state("in_progress", jobs), "running")
+
+    def test_request_merge_cannot_fail_the_run(self):
+        for name in ("validate-mcphub", "validate", "validate-calibre-aio", "validate-inbox-zero"):
+            text = (ROOT / ".github" / "workflows" / f"{name}.yml").read_text(encoding="utf-8")
+            job = text.split("\n  request-merge:\n", 1)[1]
+            self.assertIn("\n    continue-on-error: true\n", job, name)
+
+
 class ClassifyTests(unittest.TestCase):
     def test_known_update_branches(self):
         cases = {
@@ -65,6 +108,7 @@ class ClassifyTests(unittest.TestCase):
                 ("calibre", "v4.0.8 v1.5.1"),
             (f"automation/inbox-zero-v2.30.0-{'b' * 40}", "dev-inbox-zero"):
                 ("inbox-zero", f"v2.30.0 {'b' * 40}"),
+            ("automation/proton-bridge-v3.28.0", "dev-proton-bridge"): ("proton-bridge", "v3.28.0"),
         }
         for (branch, base), expected in cases.items():
             with self.subTest(branch=branch):
@@ -83,6 +127,9 @@ class ClassifyTests(unittest.TestCase):
             pr(f"automation/inbox-zero-v2.30.0-{'b' * 40}", "main"),
             pr("automation/inbox-zero-v2.30.0-bbbbbbb", "dev-inbox-zero"),
             pr(f"automation/inbox-zero-{'b' * 40}", "dev-inbox-zero"),
+            pr("automation/proton-bridge-v3.28.0", "main"),
+            pr("automation/proton-bridge-3.28.0", "dev-proton-bridge"),
+            pr("automation/proton-bridge-v3.28.0-rc1", "dev-proton-bridge"),
             pr("automation/trilium-v0.106.1", "dev-trilium",
                head={"ref": "automation/trilium-v0.106.1", "sha": "a" * 40,
                      "repo": {"full_name": "fork/y"}}),
@@ -151,7 +198,7 @@ class GenerateTests(unittest.TestCase):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text((ROOT / name).read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
         # main carries the Inbox Zero automation before the App folder exists.
-        for name, text in inbox_zero_fixture.FILES.items():
+        for name, text in {**inbox_zero_fixture.FILES, **proton_bridge_fixture.FILES}.items():
             Path(name).parent.mkdir(parents=True, exist_ok=True)
             Path(name).write_text(text, encoding="utf-8", newline="\n")
         self.git("add", "-A")
@@ -200,6 +247,22 @@ class GenerateTests(unittest.TestCase):
                          "chore(inbox-zero): update to bbbbbbb (v2.31.0)")
         with self.assertRaises(mod.Hold):
             self.generate("inbox-zero", f"v2.30.0 {inbox_zero_fixture.OLD}")
+
+    def test_proton_bridge_update_resolves_the_release_again(self):
+        resolved = []
+        original = mod.proton_bridge.resolve
+        mod.proton_bridge.resolve = lambda version: resolved.append(version) or (
+            proton_bridge_fixture.NEW_COMMIT, proton_bridge_fixture.NEW_SHA)
+        self.addCleanup(setattr, mod.proton_bridge, "resolve", original)
+        kind, first = self.generate("proton-bridge", "v3.28.0")
+        _, second = self.generate("proton-bridge", "v3.28.0")
+        self.assertEqual(resolved, ["3.28.0", "3.28.0"])
+        self.assertEqual(self.git("rev-parse", f"{first}^{{tree}}"), self.git("rev-parse", f"{second}^{{tree}}"))
+        changed = set(self.git("diff", "--name-only", self.base, first).splitlines())
+        self.assertEqual(changed, set(kind.files))
+        self.assertEqual(self.git("log", "-1", "--format=%s", first), "chore: update Proton Mail Bridge to v3.28.0")
+        with self.assertRaises(mod.Hold):
+            self.generate("proton-bridge", "v3.27.2")
 
     def test_update_already_on_base_is_held(self):
         current = mod.trilium.pinned_upstream(Path(mod.trilium.UPDATE_FILES[0]).read_text(encoding="utf-8"))
