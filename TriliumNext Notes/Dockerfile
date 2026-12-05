@@ -11,3 +11,7 @@ LABEL \
     io.hass.arch="${BUILD_ARCH}" \
     org.opencontainers.image.source="https://github.com/HyperCriSiS/Home-Assistant-Apps" \
     org.opencontainers.image.version="${BUILD_VERSION}"
+
+# Applies the App options, then runs the upstream start script.
+COPY rootfs/ /
+CMD ["sh", "/usr/local/bin/ha-start.sh"]
