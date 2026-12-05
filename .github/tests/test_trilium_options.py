@@ -38,6 +38,11 @@ class TriliumOptionsTests(unittest.TestCase):
         self.assertIn('CMD ["sh", "/usr/local/bin/ha-start.sh"]', dockerfile)
         self.assertIn("exec sh ./start-docker.sh", self.script)
 
+    def test_integration_test_never_pipes_logs_into_an_early_exit(self):
+        # With pipefail, grep -q closing the pipe early fails the step with 141 (SIGPIPE).
+        script = (APP.parent / ".github/scripts/integration-test.sh").read_text(encoding="utf-8")
+        self.assertNotRegex(script, r"docker logs [^\n]*\| *grep -q")
+
     @unittest.skipUnless(shutil.which("node"), "node is not installed")
     def test_only_values_off_the_trilium_default_are_exported(self):
         program = self.script.split("<<'EOF'\n", 1)[1].split("\nEOF\n", 1)[0]
