@@ -1,22 +1,32 @@
 ---
 configuration:
-  timezone:
-    name: "Timezone (deprecated)"
+  backend_scripting:
+    name: "Backend scripts"
     description: >-
-      No longer used. The container follows the Home Assistant system timezone.
+      Allows scripts that run on the Trilium server, such as scheduled scripts and custom API
+      endpoints. They have full access to the App container, its data and the network. Enable
+      only if every Trilium user is trusted.
+  sql_console:
+    name: "SQL console"
+    description: >-
+      Enables the SQL console in Trilium, which reads and changes the database directly.
+      Create a backup before changing data with it.
+  session_days:
+    name: "Login duration (days)"
+    description: >-
+      How long a login with "Remember me" stays valid. Trilium's default is 21 days.
   log_retention_days:
-    name: "Log retention (deprecated)"
+    name: "Log retention (days)"
     description: >-
-      No longer used. Trilium keeps its log files for 90 days.
-  log_level:
-    name: "Log level (deprecated)"
+      How many days Trilium keeps its log files. Logs are never part of Home Assistant backups.
+  trust_internal_proxies:
+    name: "Trust reverse proxy Apps"
     description: >-
-      No longer used. Kept only for compatibility with existing installations.
-  https_only:
-    name: "HTTPS only (deprecated)"
-    description: >-
-      No longer used. TLS is terminated by Home Assistant Ingress or an external reverse proxy.
+      Reads the real client address from every App on the internal Home Assistant network,
+      not only from Ingress. Enable it when a reverse proxy App such as Nginx Proxy Manager
+      forwards to Trilium, so logins are rate limited per client.
 network:
   8080/tcp: >-
-    Optional direct Trilium web interface and sync access. Not required for Ingress.
-    Leave blank to disable.
+    Optional direct access for the Trilium desktop and mobile apps in your local network.
+    Not required for Ingress or for reverse proxy Apps. Set a Trilium password before
+    enabling it. Leave blank to disable.
