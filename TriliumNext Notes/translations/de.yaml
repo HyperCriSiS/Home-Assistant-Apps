@@ -1,22 +1,34 @@
 ---
 configuration:
-  timezone:
-    name: "Zeitzone (veraltet)"
+  backend_scripting:
+    name: "Backend-Skripte"
     description: >-
-      Wird nicht mehr verwendet. Der Container folgt der Systemzeitzone von Home Assistant.
+      Erlaubt Skripte, die auf dem Trilium-Server laufen, etwa geplante Skripte und eigene
+      API-Endpunkte. Sie haben vollen Zugriff auf den App-Container, seine Daten und das Netzwerk.
+      Schalte das nur ein, wenn Du allen Trilium-Nutzern vertraust.
+  sql_console:
+    name: "SQL-Konsole"
+    description: >-
+      Schaltet die SQL-Konsole in Trilium ein, die die Datenbank direkt liest und ändert.
+      Erstelle ein Backup, bevor Du damit Daten änderst.
+  session_days:
+    name: "Anmeldedauer (Tage)"
+    description: >-
+      Wie lange eine Anmeldung mit "Angemeldet bleiben" gültig ist. Trilium verwendet
+      standardmäßig 21 Tage.
   log_retention_days:
-    name: "Log-Aufbewahrung (veraltet)"
+    name: "Log-Aufbewahrung (Tage)"
     description: >-
-      Wird nicht mehr verwendet. Trilium bewahrt seine Logdateien 90 Tage auf.
-  log_level:
-    name: "Log-Level (veraltet)"
+      Wie viele Tage Trilium seine Logdateien aufbewahrt. Logs sind nie Teil der
+      Home-Assistant-Backups.
+  trust_internal_proxies:
+    name: "Reverse-Proxy-Apps vertrauen"
     description: >-
-      Wird nicht mehr verwendet. Nur zur Kompatibilität mit bestehenden Installationen vorhanden.
-  https_only:
-    name: "Nur HTTPS (veraltet)"
-    description: >-
-      Wird nicht mehr verwendet. TLS wird von Home Assistant Ingress oder einem externen Reverse Proxy terminiert.
+      Liest die echte Client-Adresse von jeder App im internen Home-Assistant-Netz, nicht nur
+      von Ingress. Schalte das ein, wenn eine Reverse-Proxy-App wie Nginx Proxy Manager an
+      Trilium weiterleitet, damit Anmeldeversuche pro Client begrenzt werden.
 network:
   8080/tcp: >-
-    Optionaler direkter Zugriff auf die Trilium-Weboberfläche und Synchronisation. Für Ingress nicht
-    erforderlich. Leer lassen, um ihn zu deaktivieren.
+    Optionaler direkter Zugriff für die Trilium-Desktop- und Mobile-Apps im lokalen Netz. Für
+    Ingress und Reverse-Proxy-Apps nicht erforderlich. Setze vorher ein Trilium-Passwort. Leer
+    lassen, um ihn zu deaktivieren.

@@ -1,6 +1,6 @@
 ---
 name: "Trilium Notes"
-version: "v2026.11.29"
+version: "v2026.12.04"
 slug: trilium
 # Prebuilt on GitHub Actions; the Supervisor pulls instead of building locally.
 image: "ghcr.io/hypercrisis/{arch}-trilium"
@@ -22,6 +22,9 @@ boot: auto
 init: false
 # Stop Trilium during backups so the SQLite database is captured consistently.
 backup: cold
+# Trilium's own logs are only useful on the running system.
+backup_exclude:
+  - "log/*"
 map:
   - type: data
     read_only: false
@@ -31,13 +34,18 @@ ports:
   "8080/tcp": null
 ports_description:
   "8080/tcp": "Trilium web interface for direct access or sync clients (not required for Ingress)"
-options: {}
+options:
+  backend_scripting: false
+  sql_console: false
+  session_days: 21
+  log_retention_days: 90
+  trust_internal_proxies: false
 schema:
-  # Kept temporarily for compatibility with existing installations.
-  timezone: "str?"
-  log_retention_days: "int(1,3650)?"
-  log_level: "list(trace|debug|info|notice|warning|error|fatal)?"
-  https_only: "bool?"
+  backend_scripting: bool
+  sql_console: bool
+  session_days: "int(1,3650)"
+  log_retention_days: "int(1,3650)"
+  trust_internal_proxies: bool
 environment:
   TRILIUM_DATA_DIR: "/home/node/trilium-data"
   TRILIUM_NETWORK_HOST: "0.0.0.0"

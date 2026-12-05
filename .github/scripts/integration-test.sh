@@ -152,6 +152,10 @@ WEBSOCKET_URL="ws://127.0.0.1:18080/" python3 .github/scripts/test_websocket.py
 BASE_URL="${PROXY_URL}" npm --prefix .github/tests/e2e test
 
 # Verify persistence across an ordinary container restart using the same Home Assistant data volume.
+# The Supervisor writes the App options to options.json in the data volume; the restart must apply them.
+docker exec -i "${APP_CONTAINER}" sh -c 'cat > /home/node/trilium-data/options.json' <<'JSON'
+{"backend_scripting": true, "sql_console": true, "session_days": 2, "log_retention_days": 7, "trust_internal_proxies": true}
+JSON
 docker rm -f "${APP_CONTAINER}" >/dev/null
 
 docker run --detach \
@@ -170,4 +174,20 @@ docker run --detach \
 wait_for_health "${APP_CONTAINER}"
 assert_initialized "${DIRECT_URL}"
 docker exec "${APP_CONTAINER}" test -s /home/node/trilium-data/document.db
+
+trilium_env="$(docker exec --user node "${APP_CONTAINER}" sh -c 'tr "\0" "\n" < "/proc/$(pgrep -x node | head -n 1)/environ"')"
+for expected in \
+  TRILIUM_SECURITY_BACKEND_SCRIPTING_ENABLED=true \
+  TRILIUM_SECURITY_SQL_CONSOLE_ENABLED=true \
+  TRILIUM_SESSION_COOKIEMAXAGE=172800 \
+  TRILIUM_LOGGING_RETENTIONDAYS=7 \
+  TRILIUM_NETWORK_TRUSTEDREVERSEPROXY=172.30.32.0/23; do
+  if ! grep -qx "${expected}" <<<"${trilium_env}"; then
+    echo "App option was not applied to Trilium: ${expected}" >&2
+    grep '^TRILIUM_' <<<"${trilium_env}" >&2
+    exit 1
+  fi
+done
+# Trilium itself confirms that it applied the proxy setting.
+grep -q 'Trusted reverse proxy: 172.30.32.0/23' <<<"$(docker logs "${APP_CONTAINER}" 2>&1)"
 assert_clean_logs
