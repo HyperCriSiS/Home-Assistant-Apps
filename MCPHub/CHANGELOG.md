@@ -1,6 +1,12 @@
 # Changelog
 
-## v2026.12.05-dev.311
+## v2026.12.05
+
+### Changed
+
+- Updated MCPHub from 1.3.5 to 1.3.6.
+
+## v2026.12.03-1
 
 ### Commits in this Dev build
 
