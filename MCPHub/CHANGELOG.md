@@ -1,9 +1,8 @@
 # Changelog
 
-## v2026.12.06-dev.318
+## v2026.12.07-dev.321
 
 ### Commits in this Dev build
 
-- [`6709610`](https://github.com/HyperCriSiS/Home-Assistant-Apps/commit/67096109b57290b999f61c61213cf077cfb4837f) chore(mcphub): update upstream to 1.3.7 (#288)
-- [`bbc7111`](https://github.com/HyperCriSiS/Home-Assistant-Apps/commit/bbc71116331f3cb225c316578e21f1af313ef3cf) release(mcphub): validated candidate (#287)
-- [`0a1c2df`](https://github.com/HyperCriSiS/Home-Assistant-Apps/commit/0a1c2dfb7e1d84028ca148249c426fb1cb0476da) Merge remote-tracking branch 'origin/main' into dev-mcphub
+- [`78319be`](https://github.com/HyperCriSiS/Home-Assistant-Apps/commit/78319be11e437ff17808c45d518b3d27443d595c) chore(mcphub): update upstream to 1.3.8 (#290)
+- [`f68c088`](https://github.com/HyperCriSiS/Home-Assistant-Apps/commit/f68c0883fec31e4d5b02c7b9fdb6ddece1e39c40) release(mcphub): validated candidate (#289)

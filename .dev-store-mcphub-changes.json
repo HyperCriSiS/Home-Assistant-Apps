@@ -1,5 +1,21 @@
 [
   {
+    "revision": 321,
+    "version": "v2026.12.07-dev.321",
+    "source_sha": "78319be11e437ff17808c45d518b3d27443d595c",
+    "baseline": false,
+    "commits": [
+      {
+        "sha": "78319be11e437ff17808c45d518b3d27443d595c",
+        "subject": "chore(mcphub): update upstream to 1.3.8 (#290)"
+      },
+      {
+        "sha": "f68c0883fec31e4d5b02c7b9fdb6ddece1e39c40",
+        "subject": "release(mcphub): validated candidate (#289)"
+      }
+    ]
+  },
+  {
     "revision": 318,
     "version": "v2026.12.06-dev.318",
     "source_sha": "67096109b57290b999f61c61213cf077cfb4837f",
