@@ -128,7 +128,10 @@ def gate(repository: str, now: float, haos_required: bool) -> dict[str, str]:
             sync_subject=SYNC_SUBJECT, allowed=ALLOWED_FILES, titles=UPDATE_TITLES, dev=DEV,
         )
     except shared.Manual:
-        return shared.review(repository, main_sha, dev_sha, now, WORKFLOW, DEV)
+        if haos_required:
+            raise Skip("The optional HAOS gate is enabled; release Trilium manually")
+        release_pr(repository, dev_sha)  # a held or draft release PR stops the agent too
+        return shared.review(repository, main_sha, dev_sha, now, WORKFLOW, DEV, "trilium")
 
     stable = {path: show(main_sha, path) for path in ALLOWED_FILES}
     candidate = {path: show(dev_sha, path) for path in ALLOWED_FILES}

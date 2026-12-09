@@ -2,6 +2,7 @@
 import importlib.util
 import json
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -144,13 +145,19 @@ class GateTests(unittest.TestCase):
         with self.assertRaisesRegex(mod.Skip, "3 hours"):
             self.run_gate("success", newest=NOW - 2.9 * 3600)
 
-    def review(self, state, newest=NOW - 4 * 3600, history=None):
+    @staticmethod
+    def run_at(hours_ago, status="completed", conclusion="success"):
+        created = datetime.fromtimestamp(NOW - hours_ago * 3600, timezone.utc).isoformat()
+        return {"status": status, "conclusion": conclusion, "created_at": created}
+
+    def review(self, validation, agent=None, history=None, prs=()):
         """Manual work: other files changed, or a commit the history check rejects."""
         changed = [*mod.ALLOWED_FILES] if history else [*mod.ALLOWED_FILES, f"{APP}/Dockerfile"]
+        runs = {"validate-calibre-aio.yml": validation, "repair-app-updates.yml": agent}
         with patch.object(mod, "git") as git, \
              patch.object(mod.shared, "check_history", side_effect=history), \
-             patch.object(mod.shared, "git", return_value=str(int(newest))), \
-             patch.object(mod.shared, "ci_state", return_value=state):
+             patch.object(mod, "api", return_value=list(prs)), \
+             patch.object(mod.shared, "latest_run", side_effect=lambda r, w, p: runs[w]):
             git.side_effect = lambda *a: {
                 ("rev-parse", "origin/main"): "m", ("rev-parse", "origin/dev-calibre"): "d",
                 ("diff", "--name-only", "m", "d"): "\n".join(changed),
@@ -158,14 +165,30 @@ class GateTests(unittest.TestCase):
             return mod.gate(REPO, NOW)
 
     def test_manual_work_goes_to_the_release_agent(self):
-        self.assertEqual(self.review("success")["action"], "review")
-        self.assertEqual(self.review("success", history=mod.shared.Manual("x"))["action"], "review")
-        self.assertEqual(self.review("missing")["action"], "validate")
-        self.assertEqual(self.review("running")["action"], "wait")
-        with self.assertRaisesRegex(ValueError, "Validation"):
-            self.review("failed")
-        with self.assertRaisesRegex(mod.Skip, "3 hours"):
-            self.review("success", newest=NOW - 2.9 * 3600)
+        ok = self.run_at(4)
+        self.assertEqual(self.review(ok)["action"], "review")
+        self.assertEqual(self.review(ok, history=mod.shared.Manual("x"))["action"], "review")
+        self.assertEqual(self.review(None)["action"], "validate")
+        self.assertEqual(self.review(self.run_at(4, "in_progress", None))["action"], "wait")
+        # An agent run that stopped before this commit was validated does not count.
+        self.assertEqual(self.review(ok, agent=self.run_at(5, conclusion="failure"))["action"],
+                         "review")
+
+    def test_manual_work_waits_for_soak_validation_and_a_stopped_agent(self):
+        cases = (
+            (self.run_at(4, conclusion="failure"), None, "failed"),
+            (self.run_at(2.9), None, "3 hours"),
+            (self.run_at(4), self.run_at(2, conclusion="failure"), "less than a day"),
+        )
+        for validation, agent, reason in cases:
+            with self.subTest(reason=reason), self.assertRaisesRegex(mod.Skip, reason):
+                self.review(validation, agent)
+
+    def test_held_release_pr_stops_the_release_agent(self):
+        held = {"head": {"ref": "dev-calibre", "sha": "d", "repo": {"full_name": REPO}},
+                "draft": False, "labels": [{"name": "hold"}], "number": 7}
+        with self.assertRaisesRegex(mod.Skip, "hold"):
+            self.review(self.run_at(4), prs=[held])
 
 
 class ReleasePrTests(unittest.TestCase):

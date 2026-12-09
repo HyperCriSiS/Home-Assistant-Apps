@@ -71,7 +71,8 @@ class ContentTests(unittest.TestCase):
 class GateTests(unittest.TestCase):
     def run_gate(self, states, haos=False, newest=NOW - 49 * 3600):
         with patch.object(mod, "git") as git, \
-             patch.object(mod.shared, "check_history", return_value=newest), \
+             patch.object(mod.shared, "check_history",
+                          **({"side_effect": newest} if isinstance(newest, Exception) else {"return_value": newest})), \
              patch.object(mod, "show", side_effect=lambda sha, name: (STABLE if sha == "m" else bumped())[name]), \
              patch.object(mod.shared, "check_release"), \
              patch.object(mod, "api", return_value={}), \
@@ -96,6 +97,11 @@ class GateTests(unittest.TestCase):
     def test_haos_gate_keeps_release_manual(self):
         with self.assertRaisesRegex(mod.Skip, "HAOS"):
             self.run_gate({"validate.yml": "success"}, haos=True)
+
+    def test_haos_gate_keeps_manual_work_from_the_release_agent(self):
+        with patch.object(mod.shared, "review") as review,              self.assertRaisesRegex(mod.Skip, "HAOS"):
+            self.run_gate({}, haos=True, newest=mod.shared.Manual("x"))
+        review.assert_not_called()
 
 
 class ReleasePrTests(unittest.TestCase):

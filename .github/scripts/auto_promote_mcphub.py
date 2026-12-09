@@ -262,16 +262,32 @@ def validated(sha: str, branch: str):
 
 
 def review(repository: str, main_sha: str, dev_sha: str, now: float,
-           workflow: str, dev: str) -> dict[str, str]:
-    """Hand manual work on dev to the release agent once it soaked and validated."""
-    newest = git("log", "-1", "--no-merges", "--format=%ct", dev_sha, f"^{main_sha}")
-    if now - float(newest or now) < SOAK:
+           workflow: str, dev: str, app: str) -> dict[str, str]:
+    """Hand manual work on dev to the release agent once it soaked and validated.
+
+    The soak counts from the validation run of the dev head: it started when that
+    commit reached dev (push) or later (dispatch), whatever the commit dates say.
+    """
+    result = {"main_sha": main_sha, "dev_sha": dev_sha, "action": "validate"}
+    selected = latest_run(repository, workflow, validated(dev_sha, dev))
+    if selected is None:
+        return result
+    if selected.get("status") != "completed":
+        return {**result, "action": "wait"}
+    if selected.get("conclusion") != "success":
+        # The failed validation run starts its own repair; no hourly retries here.
+        raise Skip(f"Validation of {dev} failed for {dev_sha}")
+    arrived = timestamp(selected["created_at"])
+    if now - arrived < SOAK:
         raise Skip(f"Newest change has been on {dev} for less than {SOAK // HOUR} hours")
-    state = ci_state(repository, workflow, validated(dev_sha, dev))
-    if state == "failed":
-        raise ValueError(f"Validation of {dev} failed for {dev_sha}")
-    action = {"success": "review", "missing": "validate"}.get(state, "wait")
-    return {"main_sha": main_sha, "dev_sha": dev_sha, "action": action}
+    # An agent that stopped on this commit is asked again after a day, not hourly.
+    stopped = latest_run(repository, "repair-app-updates.yml",
+                         lambda r: r.get("display_title") == f"Repair App updates {app}")
+    started = timestamp(stopped["created_at"]) if stopped else 0
+    if (stopped and stopped.get("conclusion") == "failure"
+            and started > arrived and now - started < 24 * HOUR):
+        raise Skip(f"The release agent stopped on {dev} less than a day ago")
+    return {**result, "action": "review"}
 
 
 def haos_title(sha: str) -> str:
@@ -298,7 +314,7 @@ def gate(repository: str, now: float) -> dict[str, str]:
             raise Manual("dev-mcphub contains changes beyond automated updates")
         newest = check_history(repository, main_sha, dev_sha)
     except Manual:
-        return review(repository, main_sha, dev_sha, now, "validate-mcphub.yml", DEV)
+        return review(repository, main_sha, dev_sha, now, "validate-mcphub.yml", DEV, "mcphub")
 
     stable = {path: show(main_sha, path) for path in ALLOWED_FILES}
     candidate = {path: show(dev_sha, path) for path in ALLOWED_FILES}

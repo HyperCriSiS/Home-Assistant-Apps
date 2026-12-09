@@ -1,5 +1,7 @@
 ---
 name: Repair App updates
+# The App suffix lets the gates find the last release run of an App.
+run-name: Repair App updates${{ inputs.app && inputs.app != 'none' && format(' {0}', inputs.app) || '' }}
 
 # Runs a coding agent for every App release to main (requested by the
 # auto-promote gates once an update has been on dev-<app> for 3 hours, or found
@@ -190,6 +192,9 @@ jobs:
 
             For a "Release due" line:
             1. Compare dev-<app> with main (git diff origin/main origin/dev-<app>).
+               A bot update is a squash merge by GitHub of a PR opened by
+               github-actions[bot] from an automation/* branch; judge commits by
+               that, never by their title.
                Review every unreleased commit that is not a bot update or a release
                preparation: read the change and its PR, run the App tests, and
                confirm it is complete, keeps existing data and options working
@@ -230,6 +235,7 @@ jobs:
                  ghcr.io/hypercrisis/{amd64,aarch64}-trilium:<v> or
                  ghcr.io/hypercrisis/{amd64,aarch64}-proton-bridge:<v>.
                - The changelog follows the rules in step 2.
+               - The release PR is not labelled hold and is not a draft.
                Then gh pr merge --squash --match-head-commit <sha>.
             5. Afterwards dispatch on main the App validation, sync-dev-bases.yml and
                sync-dev-store.yml, and check that the main validation is green. If it
@@ -285,7 +291,7 @@ jobs:
       - name: Show why the agent stopped
         if: failure() && steps.repair.outcome == 'failure'
         run: |
-          jq -r '[.. | objects | select(.type == "result")] | last | .result // empty' \
+          jq -r '[.. | objects | select(.type == "result")] | last | .result // .subtype // empty' \
             "$RUNNER_TEMP/claude-execution-output.json" | head -c 300 || true
 
       - name: Stop for the owner

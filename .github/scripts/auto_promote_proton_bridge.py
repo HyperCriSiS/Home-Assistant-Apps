@@ -121,7 +121,8 @@ def gate(repository: str, now: float) -> dict[str, str]:
             sync_subject=SYNC_SUBJECT, allowed=ALLOWED_FILES, titles=UPDATE_TITLES, dev=DEV,
         )
     except shared.Manual:
-        return shared.review(repository, main_sha, dev_sha, now, WORKFLOW, DEV)
+        release_pr(repository, dev_sha)  # a held or draft release PR stops the agent too
+        return shared.review(repository, main_sha, dev_sha, now, WORKFLOW, DEV, "proton-bridge")
 
     stable = {path: show(main_sha, path) for path in ALLOWED_FILES}
     candidate = {path: show(dev_sha, path) for path in ALLOWED_FILES}
