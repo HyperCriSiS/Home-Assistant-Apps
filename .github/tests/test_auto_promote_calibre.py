@@ -144,9 +144,28 @@ class GateTests(unittest.TestCase):
         with self.assertRaisesRegex(mod.Skip, "3 hours"):
             self.run_gate("success", newest=NOW - 2.9 * 3600)
 
-    def test_other_files_keep_the_release_manual(self):
-        with self.assertRaisesRegex(mod.Skip, "manually"):
-            self.run_gate("success", changed=[*mod.ALLOWED_FILES, f"{APP}/Dockerfile"])
+    def review(self, state, newest=NOW - 4 * 3600, history=None):
+        """Manual work: other files changed, or a commit the history check rejects."""
+        changed = [*mod.ALLOWED_FILES] if history else [*mod.ALLOWED_FILES, f"{APP}/Dockerfile"]
+        with patch.object(mod, "git") as git, \
+             patch.object(mod.shared, "check_history", side_effect=history), \
+             patch.object(mod.shared, "git", return_value=str(int(newest))), \
+             patch.object(mod.shared, "ci_state", return_value=state):
+            git.side_effect = lambda *a: {
+                ("rev-parse", "origin/main"): "m", ("rev-parse", "origin/dev-calibre"): "d",
+                ("diff", "--name-only", "m", "d"): "\n".join(changed),
+            }.get(a, "")
+            return mod.gate(REPO, NOW)
+
+    def test_manual_work_goes_to_the_release_agent(self):
+        self.assertEqual(self.review("success")["action"], "review")
+        self.assertEqual(self.review("success", history=mod.shared.Manual("x"))["action"], "review")
+        self.assertEqual(self.review("missing")["action"], "validate")
+        self.assertEqual(self.review("running")["action"], "wait")
+        with self.assertRaisesRegex(ValueError, "Validation"):
+            self.review("failed")
+        with self.assertRaisesRegex(mod.Skip, "3 hours"):
+            self.review("success", newest=NOW - 2.9 * 3600)
 
 
 class ReleasePrTests(unittest.TestCase):

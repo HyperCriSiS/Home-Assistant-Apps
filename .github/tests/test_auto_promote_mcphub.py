@@ -274,7 +274,7 @@ class GitHistoryTests(unittest.TestCase):
         self.git("merge", "-q", "--no-ff", "-m", mod.SYNC_SUBJECT, "main")
         self.write(bumped())
         dev = self.commit("chore(mcphub): update upstream to 1.1.8 (#93)")
-        with self.assertRaisesRegex(mod.Skip, "outside"):
+        with self.assertRaisesRegex(mod.Manual, "outside"):
             self.history(dev)
 
     def test_edited_merge_is_rejected(self):
@@ -295,7 +295,7 @@ class GitHistoryTests(unittest.TestCase):
         self.git("switch", "-q", "-c", "dev")
         Path("MCPHub/server.js").write_text("x\n", encoding="utf-8")
         dev = self.commit("chore(mcphub): update upstream to 1.1.8 (#93)")
-        with self.assertRaisesRegex(mod.Skip, "outside"):
+        with self.assertRaisesRegex(mod.Manual, "outside"):
             self.history(dev)
 
     def test_nothing_to_release(self):

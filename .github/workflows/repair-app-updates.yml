@@ -89,8 +89,8 @@ jobs:
           # A release requested by a gate, unless dev already equals main (the
           # gate may ask again while a release is under way).
           if [[ -n "${RELEASE_APP}" && "$(tree "dev-${RELEASE_APP}")" != "${main_tree}" ]]; then
-            report+="Release due: ${RELEASE_APP}. Its gates passed (only validated bot updates,"
-            report+=" 3 hours on dev-${RELEASE_APP}). Prepare the release and merge it to main."$'\n'
+            report+="Release due: ${RELEASE_APP}. Its gates passed (validated, 3 hours on"
+            report+=" dev-${RELEASE_APP}). Prepare the release and merge it to main."$'\n'
           elif [[ -z "${RELEASE_APP}" ]]; then
             # A release left half done: dev differs from main, every unreleased
             # commit is a bot commit (updates and the release preparation) and
@@ -162,6 +162,7 @@ jobs:
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
       - name: Repair
+        id: repair
         uses: anthropics/claude-code-action@55f40d5a5f8e26ab89392273c9ba4aa91db07a19  # v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -188,9 +189,13 @@ jobs:
             Updates that should already have moved but failed are handled now.
 
             For a "Release due" line:
-            1. Compare dev-<app> with main (git diff origin/main origin/dev-<app>) and
-               confirm every unreleased commit is a bot update or a release
-               preparation; otherwise stop as described below.
+            1. Compare dev-<app> with main (git diff origin/main origin/dev-<app>).
+               Review every unreleased commit that is not a bot update or a release
+               preparation: read the change and its PR, run the App tests, and
+               confirm it is complete, keeps existing data and options working
+               and matches the App docs and changelog. Fix what is wrong or
+               missing. Release it only when every problem is fixed; otherwise
+               stop as described below.
                For a major upstream version, also read its release notes for
                breaking changes, removed options and data migrations, and confirm
                the App still starts, keeps its data and its features work. Fix
@@ -274,6 +279,14 @@ jobs:
             - Run the App tests you touched (python3 -m unittest discover -s
               .github/tests, and the App's tests folder) before every merge.
             - Keep the job log to one short status line; the log is public.
+
+      # The full output stays hidden because the log is public; the final
+      # status line shows why the agent stopped (expired token, usage limit).
+      - name: Show why the agent stopped
+        if: failure() && steps.repair.outcome == 'failure'
+        run: |
+          jq -r '[.. | objects | select(.type == "result")] | last | .result // empty' \
+            "$RUNNER_TEMP/claude-execution-output.json" | head -c 300 || true
 
       - name: Stop for the owner
         if: always()
