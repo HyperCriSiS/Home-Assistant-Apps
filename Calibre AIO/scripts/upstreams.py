@@ -96,6 +96,16 @@ def _replace_line(text, pattern, line, label):
     return text
 
 
+NOTICE_HEADINGS = {'cwa': 'Calibre-Web Automated', 'shelfmark': 'Shelfmark'}
+
+
+def packaged(notice, name):
+    """Return the version NOTICE.md lists for a component, or None."""
+    match = re.search(r'^## ' + NOTICE_HEADINGS[name] + r'\n\n- Project: .*\n- Version currently packaged: (.*)$',
+                      notice, re.M)
+    return match and match[1]
+
+
 def apply_versions(data, version, files, note=None):
     """Rewrite the App version, description, badges and notices for the given pins.
 
@@ -113,8 +123,11 @@ def apply_versions(data, version, files, note=None):
     changelog = files['CHANGELOG.md']
     if not changelog.startswith(CHANGELOG_HEAD):
         raise ValueError('CHANGELOG.md must start with "# Changelog"')
-    note = note or (f'Update CWA to {data["cwa"]["version"]} and '
-                    f'Shelfmark to {data["shelfmark"]["version"]}.')
+    if not note:
+        # Name only the components whose packaged version changes.
+        changed = [f'{heading} to {data[name]["version"]}' for name, heading in (('cwa', 'CWA'), ('shelfmark', 'Shelfmark'))
+                   if packaged(files['NOTICE.md'], name) != data[name]['version']]
+        note = 'Update ' + ' and '.join(changed or ['CWA and Shelfmark pins']) + '.'
     result['CHANGELOG.md'] = (f'{CHANGELOG_HEAD}## {version}\n\n### Changed\n\n- {note}\n\n'
                               + changelog[len(CHANGELOG_HEAD):])
 
@@ -125,7 +138,7 @@ def apply_versions(data, version, files, note=None):
     result['README.md'] = readme
 
     notice = files['NOTICE.md']
-    for name, heading in (('cwa', 'Calibre-Web Automated'), ('shelfmark', 'Shelfmark')):
+    for name, heading in NOTICE_HEADINGS.items():
         pattern = r'(?<=## ' + heading + r'\n\n- Project: )(.*)\n- Version currently packaged: .*$'
         match = re.search(pattern, notice, re.M)
         if not match:
