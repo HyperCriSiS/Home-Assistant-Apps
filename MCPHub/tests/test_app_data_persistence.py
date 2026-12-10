@@ -35,7 +35,9 @@ class AppDataPersistenceTest(unittest.TestCase):
         servers = {
             "lost": {"command": "node", "args": ["/app/data/uploads/mcpb/lost/server/index.js"]},
             "lost-cwd": {"command": "node", "cwd": "/app/data/uploads/mcpb/lost-cwd"},
-            "fine": {"command": "npx", "args": ["-y", "some-server"]},
+            "lost-env": {"command": "python", "env": {"PYTHONPATH": "/app/data/uploads/mcpb/py/lib:/usr/lib"}},
+            "lost-flag": {"command": "node", "args": ["--root=/app/data/uploads/mcpb/flag"]},
+            "fine": {"command": "npx", "args": ["-y", "some-server"], "env": {"A": "b"}},
             "remote": {"type": "streamable-http", "url": "http://example.com/mcp"},
             "odd": "not a server",
         }
@@ -43,11 +45,15 @@ class AppDataPersistenceTest(unittest.TestCase):
         with contextlib.redirect_stderr(stderr):
             prepare_config.warn_missing_app_data(servers)
         lines = stderr.getvalue().splitlines()
-        self.assertEqual(len(lines), 2, lines)
+        self.assertEqual(len(lines), 4, lines)
         self.assertIn("'lost'", lines[0])
         self.assertIn("/app/data/uploads/mcpb/lost/server/index.js", lines[0])
         self.assertIn("upload its MCPB package again", lines[0])
         self.assertIn("'lost-cwd'", lines[1])
+        self.assertIn("'lost-env'", lines[2])
+        self.assertIn("/app/data/uploads/mcpb/py/lib)", lines[2])
+        self.assertIn("'lost-flag'", lines[3])
+        self.assertIn("(/app/data/uploads/mcpb/flag)", lines[3])
 
 
 if __name__ == "__main__":

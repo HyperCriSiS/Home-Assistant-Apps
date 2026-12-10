@@ -76,7 +76,8 @@ HA_INGRESS_PROXY_SECRET_FILE = SECRET_DIR / "mcphub_ha_ingress_proxy_secret"
 LEGACY_INGRESS_TOKEN_FILE = SECRET_DIR / "mcphub_ingress_token"
 GITHUB_TOKEN_FILE = SECRET_DIR / "github_token"
 MANAGED_BASE_URL_FILE = DATA_DIR / ".managed_install_base_url"
-APP_DATA_PREFIX = "/app/data/"  # MCPHub's data/ directory, linked into DATA_DIR by run.sh
+# Paths in MCPHub's data/ directory, which run.sh links into DATA_DIR.
+APP_DATA_PATH = re.compile(r"/app/data/[^\s:;,=\"']+")
 
 # Remote access now runs through the separate Cloudflared and Tailscale Apps
 # against the MCP-only gateway. Credentials and state of the removed built-in
@@ -432,10 +433,15 @@ def warn_missing_app_data(mcp_servers: dict) -> None:
         if not isinstance(server, dict):
             continue
         args = server.get("args")
-        values = [server.get("command"), server.get("cwd"), *(args if isinstance(args, list) else [])]
+        env = server.get("env")
+        values = [
+            server.get("command"), server.get("cwd"),
+            *(args if isinstance(args, list) else []),
+            *(env.values() if isinstance(env, dict) else []),
+        ]
         missing = sorted({
-            value for value in values
-            if isinstance(value, str) and value.startswith(APP_DATA_PREFIX) and not Path(value).exists()
+            path for value in values if isinstance(value, str)
+            for path in APP_DATA_PATH.findall(value) if not Path(path).exists()
         })
         if missing:
             print(

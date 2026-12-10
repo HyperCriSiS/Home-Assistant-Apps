@@ -438,11 +438,11 @@ docker exec "${CONTAINER}" test -f /data/mcphub/app-data/skills/ci-persistence/S
 
 # Nothing MCPHub keeps may be written to the container layer, which an App
 # update discards. Only written paths count, not the directories above them.
-# Allowed: temporary files, nginx runtime state and its generated config,
+# Allowed: temporary files, nginx runtime state, logs and generated config,
 # Python bytecode caches, and the /app/data link.
 layer_writes="$(docker diff "${CONTAINER}" | awk '$1 != "D" {print $2}' | LC_ALL=C sort \
   | awk 'NR > 1 && index($0, prev "/") != 1 {print prev} {prev = $0} END {if (NR) print prev}' \
-  | grep -vE -e '^/(tmp|run|var/run|var/lib/nginx)(/|$)' -e '/__pycache__/' \
+  | grep -vE -e '^/(tmp|run|var/run|var/lib/nginx|var/log/nginx)(/|$)' -e '/__pycache__/' \
     -e '^/etc/nginx/conf\.d/mcphub\.conf$' -e '^/app/data$' || true)"
 if [[ -n "${layer_writes}" ]]; then
   echo "Files written outside persistent App storage:" >&2
@@ -460,8 +460,8 @@ token_after="$(docker exec "${CONTAINER}" cat /data/secrets/mcphub_tunnel_token)
   exit 1
 }
 
-ingress_curl --fail --silent --show-error "http://${CONTAINER}:8099/api/skills" \
-  | grep -q '"ci-persistence"' || {
+skills_after="$(ingress_curl --fail --silent --show-error "http://${CONTAINER}:8099/api/skills")"
+grep -q '"ci-persistence"' <<<"${skills_after}" || {
   echo "Imported Skill was lost when the container was recreated" >&2
   exit 1
 }
