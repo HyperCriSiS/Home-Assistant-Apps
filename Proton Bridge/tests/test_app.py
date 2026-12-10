@@ -55,6 +55,8 @@ class ManifestTests(unittest.TestCase):
         self.assertIs(CONFIG["ingress"], True)
         self.assertEqual(CONFIG["ingress_port"], 8099)
         self.assertIs(CONFIG["panel_admin"], True)
+        self.assertIs(CONFIG["hassio_api"], True)
+        self.assertNotIn("hassio_role", CONFIG)
 
     def test_mail_ports_are_closed_on_the_host_by_default(self):
         self.assertEqual(CONFIG["ports"], {"9143/tcp": None, "9025/tcp": None})

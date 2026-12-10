@@ -235,6 +235,9 @@ ingress_ok
 bridge="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "${WORK}/state.json")"
 pinned="$(sed -nE 's/^ARG BRIDGE_VERSION=([0-9.]+)$/\1/p' "${SOURCE_DIR%/}/Dockerfile")"
 [[ "${bridge}" == "${pinned}" ]] || { echo "Bridge reports ${bridge}, expected ${pinned}" >&2; false; }
+# The page reads the address for mail apps in the network from the Supervisor.
+host="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["network"]["host"] or "")' "${WORK}/state.json")"
+[[ "${host}" =~ ^[0-9]+(\.[0-9]+){3}$ ]] || { echo "The page shows no host address: '${host}'" >&2; false; }
 
 log "Back up the App alone and download the backup"
 backup="$(supervisor POST backups/new/partial 900 \
