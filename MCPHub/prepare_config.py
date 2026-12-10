@@ -76,6 +76,8 @@ HA_INGRESS_PROXY_SECRET_FILE = SECRET_DIR / "mcphub_ha_ingress_proxy_secret"
 LEGACY_INGRESS_TOKEN_FILE = SECRET_DIR / "mcphub_ingress_token"
 GITHUB_TOKEN_FILE = SECRET_DIR / "github_token"
 MANAGED_BASE_URL_FILE = DATA_DIR / ".managed_install_base_url"
+# Paths in MCPHub's data/ directory, which run.sh links into DATA_DIR.
+APP_DATA_PATH = re.compile(r"/app/data/[^\s:;,=\"']+")
 
 # Remote access now runs through the separate Cloudflared and Tailscale Apps
 # against the MCP-only gateway. Credentials and state of the removed built-in
@@ -425,6 +427,30 @@ def sync_managed_home_assistant_server(
     return None
 
 
+def warn_missing_app_data(mcp_servers: dict) -> None:
+    """Name servers whose MCPB files were lost before /app/data was persistent."""
+    for name, server in mcp_servers.items():
+        if not isinstance(server, dict):
+            continue
+        args = server.get("args")
+        env = server.get("env")
+        values = [
+            server.get("command"), server.get("cwd"),
+            *(args if isinstance(args, list) else []),
+            *(env.values() if isinstance(env, dict) else []),
+        ]
+        missing = sorted({
+            path for value in values if isinstance(value, str)
+            for path in APP_DATA_PATH.findall(value) if not Path(path).exists()
+        })
+        if missing:
+            print(
+                f"[WARN] MCP server {name!r} uses missing files ({', '.join(missing)}); "
+                "upload its MCPB package again",
+                file=sys.stderr,
+            )
+
+
 def main() -> None:
     migrate_removed_options()
     DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -529,6 +555,8 @@ def main() -> None:
         apply_ha_mcp_server(mcp_servers, options)
     except ValueError as err:
         print(f"[WARN] ha-mcp server left unchanged: {err}", file=sys.stderr)
+
+    warn_missing_app_data(mcp_servers)
 
     github_cli_enabled = bool(options.get("github_cli_mcp_enabled", False))
     github_token = str(options.get("github_token", "")).strip()

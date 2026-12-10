@@ -1,5 +1,15 @@
 # Changelog
 
+## v2026.12.10
+
+### Fixed
+
+- Imported Skills and servers installed from MCPB packages are kept in the App's persistent storage. They survive App updates and are part of Home Assistant backups.
+
+### Upgrade notes
+
+- **Skills and MCPB servers from earlier versions are lost with this update** and cannot be recovered: MCPHub kept them inside the container, which every App update replaces. Import your Skills again and upload MCPB packages again after updating. The App log names each server whose MCPB files are missing.
+
 ## v2026.12.09
 
 ### Changed
