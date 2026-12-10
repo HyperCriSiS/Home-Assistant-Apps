@@ -3,7 +3,7 @@
 
 Only MCPHub upstream and OpenAI tunnel-client version bumps made by the trusted
 update workflows may be promoted automatically. Anything else on dev-mcphub
-keeps the manual release pull request flow.
+goes to the release agent for review once it has been there 3 hours and validated.
 
 Invoked only by the trusted main-branch workflow. Never execute this helper
 from a pull request checkout in a privileged job.
@@ -59,6 +59,10 @@ CHANGELOG_LINES = (
 
 class Skip(Exception):
     """Not (yet) eligible; the manual release flow remains available."""
+
+
+class Manual(Skip):
+    """The development branch holds work beyond bot updates; the release agent reviews it."""
 
 
 def run(*arguments: str, check: bool = True) -> subprocess.CompletedProcess[str]:
@@ -149,7 +153,7 @@ def check_squash(commit: dict, pr: dict, repository: str, sha: str, subject: str
     """A development commit must be GitHub's own squash merge of a bot update PR."""
     match = SQUASH_SUBJECT.fullmatch(subject)
     if not match or not any(t.fullmatch(match["title"]) for t in titles):
-        raise Skip(f"{sha[:7]} is not an automated update: {subject}")
+        raise Manual(f"{sha[:7]} is not an automated update: {subject}")
     if not (
         commit.get("commit", {}).get("verification", {}).get("verified") is True
         and commit.get("committer", {}).get("login") == "web-flow"
@@ -202,7 +206,7 @@ def check_history(repository: str, main_sha: str, dev_sha: str, *,
         if len(parents) == 2:
             # Only clean, unedited merges of stable main are allowed.
             if subject != sync_subject:
-                raise Skip(f"{sha[:7]} is not an automatic main sync: {subject}")
+                raise Manual(f"{sha[:7]} is not an automatic main sync: {subject}")
             git("merge-base", "--is-ancestor", parents[1], main_sha)
             merged = run("git", "merge-tree", "--write-tree", *parents, check=False)
             if merged.returncode or merged.stdout.split()[0] != git("rev-parse", f"{sha}^{{tree}}"):
@@ -212,7 +216,7 @@ def check_history(repository: str, main_sha: str, dev_sha: str, *,
             raise ValueError(f"{sha[:7]} has an unexpected parent count")
         changed = set(git("diff-tree", "--no-commit-id", "--name-only", "-r", sha).splitlines())
         if not changed <= allowed:
-            raise Skip(f"{sha[:7]} changes files outside the update set")
+            raise Manual(f"{sha[:7]} changes files outside the update set")
         match = SQUASH_SUBJECT.fullmatch(subject)
         number = match["number"] if match else "0"
         pr = api(f"repos/{repository}/pulls/{number}") if match else {}
@@ -257,6 +261,35 @@ def validated(sha: str, branch: str):
     )
 
 
+def review(repository: str, main_sha: str, dev_sha: str, now: float,
+           workflow: str, dev: str, app: str) -> dict[str, str]:
+    """Hand manual work on dev to the release agent once it soaked and validated.
+
+    The soak counts from the validation run of the dev head: it started when that
+    commit reached dev (push) or later (dispatch), whatever the commit dates say.
+    """
+    result = {"main_sha": main_sha, "dev_sha": dev_sha, "action": "validate"}
+    selected = latest_run(repository, workflow, validated(dev_sha, dev))
+    if selected is None:
+        return result
+    if selected.get("status") != "completed":
+        return {**result, "action": "wait"}
+    if selected.get("conclusion") != "success":
+        # The failed validation run starts its own repair; no hourly retries here.
+        raise Skip(f"Validation of {dev} failed for {dev_sha}")
+    arrived = timestamp(selected["created_at"])
+    if now - arrived < SOAK:
+        raise Skip(f"Newest change has been on {dev} for less than {SOAK // HOUR} hours")
+    # An agent that stopped on this commit is asked again after a day, not hourly.
+    stopped = latest_run(repository, "repair-app-updates.yml",
+                         lambda r: r.get("display_title") == f"Repair App updates {app}")
+    started = timestamp(stopped["created_at"]) if stopped else 0
+    if (stopped and stopped.get("conclusion") == "failure"
+            and started > arrived and now - started < 24 * HOUR):
+        raise Skip(f"The release agent stopped on {dev} less than a day ago")
+    return {**result, "action": "review"}
+
+
 def haos_title(sha: str) -> str:
     return f"HAOS QEMU MCPHub test {sha}"
 
@@ -276,9 +309,12 @@ def gate(repository: str, now: float) -> dict[str, str]:
     changed = set(git("diff", "--name-only", main_sha, dev_sha).splitlines())
     if not changed:
         raise Skip("dev-mcphub has nothing to release")
-    if not changed <= ALLOWED_FILES:
-        raise Skip("dev-mcphub contains changes beyond automated updates; release manually")
-    newest = check_history(repository, main_sha, dev_sha)
+    try:
+        if not changed <= ALLOWED_FILES:
+            raise Manual("dev-mcphub contains changes beyond automated updates")
+        newest = check_history(repository, main_sha, dev_sha)
+    except Manual:
+        return review(repository, main_sha, dev_sha, now, "validate-mcphub.yml", DEV, "mcphub")
 
     stable = {path: show(main_sha, path) for path in ALLOWED_FILES}
     candidate = {path: show(dev_sha, path) for path in ALLOWED_FILES}
