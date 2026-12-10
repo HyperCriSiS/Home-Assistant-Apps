@@ -15,6 +15,7 @@ import socket
 import subprocess
 import threading
 import time
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -48,6 +49,35 @@ LOGIN_ERRORS = {
 }
 # Errors after which the current step can be retried; all others end the sign-in.
 RETRY_STEP = {"TFA_ERROR": "2fa", "TWO_PASSWORDS_ERROR": "two_passwords"}
+
+
+def supervisor(path):
+    request = urllib.request.Request(
+        f"http://supervisor{path}", headers={"Authorization": f"Bearer {os.environ.get('SUPERVISOR_TOKEN', '')}"})
+    with urllib.request.urlopen(request, timeout=5) as response:
+        return json.load(response)["data"]
+
+
+_network = {"time": 0.0, "value": None}
+
+
+def network():
+    """Address and host ports mail clients in the local network use; None where
+    unknown or closed. Host ports only change with an App restart, so the
+    answer is kept for five minutes."""
+    if _network["value"] is None or time.monotonic() - _network["time"] > 300:
+        try:
+            ports = supervisor("/addons/self/info").get("network") or {}
+            interfaces = sorted(supervisor("/network/info").get("interfaces", []),
+                                key=lambda interface: not interface.get("primary"))
+            addresses = [address.split("/")[0] for interface in interfaces
+                         for address in (interface.get("ipv4") or {}).get("address") or []]
+            value = {"host": addresses[0] if addresses else None,
+                     "imap_port": ports.get(f"{IMAP_PORT}/tcp"), "smtp_port": ports.get(f"{SMTP_PORT}/tcp")}
+        except (OSError, ValueError, KeyError, AttributeError):
+            value = {"host": None, "imap_port": None, "smtp_port": None}
+        _network.update(time=time.monotonic(), value=value)
+    return _network["value"]
 
 
 def encode(secret):
@@ -230,6 +260,7 @@ class Bridge:
             return {
                 "version": self.version,
                 "hostname": socket.gethostname(),
+                "network": network(),
                 "internet": self.state.internet,
                 "imap": {"port": IMAP_PORT, "ssl": settings.useSSLForImap},
                 "smtp": {"port": SMTP_PORT, "ssl": settings.useSSLForSmtp},

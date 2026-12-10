@@ -160,6 +160,33 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual((request.useSSLForImap, request.useSSLForSmtp), (True, False))
 
 
+class NetworkTests(unittest.TestCase):
+    def setUp(self):
+        self.original = server.supervisor
+        server._network.update(time=0.0, value=None)
+
+    def tearDown(self):
+        server.supervisor = self.original
+        server._network.update(time=0.0, value=None)
+
+    def test_primary_address_and_open_host_ports(self):
+        answers = {
+            "/addons/self/info": {"network": {"9143/tcp": 1143, "9025/tcp": None}},
+            "/network/info": {"interfaces": [
+                {"primary": False, "ipv4": {"address": ["172.17.0.1/16"]}},
+                {"primary": True, "ipv4": {"address": ["192.168.4.2/24"]}},
+            ]},
+        }
+        server.supervisor = answers.__getitem__
+        self.assertEqual(server.network(), {"host": "192.168.4.2", "imap_port": 1143, "smtp_port": None})
+
+    def test_unknown_when_the_supervisor_is_not_reachable(self):
+        def fail(path):
+            raise OSError("no supervisor")
+        server.supervisor = fail
+        self.assertEqual(server.network(), {"host": None, "imap_port": None, "smtp_port": None})
+
+
 class FakeRpcError(grpc.RpcError):
     def details(self):
         return "unavailable"

@@ -3,7 +3,7 @@ name: "Proton Bridge (Dev)"
 description: >-
   Proton Mail Bridge 3.27.2 - IMAP and SMTP access to Proton Mail for Home
   Assistant and local mail clients
-version: "v2026.12.04-dev.306"
+version: "v2026.12.10-dev.330"
 slug: proton_bridge
 url: "https://github.com/HyperCriSiS/Home-Assistant-Apps/tree/dev-proton-bridge/Proton%20Bridge"
 # Prebuilt on GitHub Actions; the Supervisor pulls instead of building locally.
@@ -41,6 +41,8 @@ map:
 timeout: 30
 ingress: true
 ingress_port: 8099
+# Reads the host address and host ports for the connection settings on the page.
+hassio_api: true
 # Disabled by default: Home Assistant reaches both on the internal network.
 ports:
   "9143/tcp": null

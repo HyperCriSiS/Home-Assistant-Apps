@@ -49,6 +49,21 @@
   .segmented { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
   .segmented button { border: 0; border-radius: 0; }
   .segmented button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
+  th { text-align: left; font-weight: 600; font-size: 13px; color: var(--muted); padding: 0 12px 4px 0; }
+  table.connection td:first-child { width: 26%; }
+  table.connection td { padding-right: 12px; }
+  .secret { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  button.icon { padding: 4px; line-height: 0; border-color: transparent; color: var(--muted); }
+  button.icon:hover { color: var(--text); border-color: var(--line); }
+  button.icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2;
+                    stroke-linecap: round; stroke-linejoin: round; }
+  button.icon .on, button.icon[aria-pressed="true"] .off, button.icon.done .off { display: none; }
+  button.icon[aria-pressed="true"] .on, button.icon.done .on { display: inline; }
+  button.icon.done { color: var(--ok); }
+  .hint { font-size: 13px; margin-top: 2px; }
+  ul.hints { margin: 12px 0 0; padding-left: 18px; font-size: 14px; color: var(--muted); }
+  ul.hints li + li { margin-top: 4px; }
+  ul.hints strong { color: var(--text); font-weight: 600; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -106,18 +121,23 @@
 
   <section class="card">
     <h2>Connection</h2>
-    <p class="muted">Use these values in the IMAP integration of Home Assistant or in a mail client.
-      Username and password are shown per account under <em>Mailbox details</em>.</p>
-    <table>
-      <tr><td>Host inside Home Assistant</td><td><code id="hostname">…</code></td></tr>
-      <tr><td>IMAP port</td><td><code id="imap-port">…</code></td></tr>
-      <tr><td>SMTP port</td><td><code id="smtp-port">…</code></td></tr>
-      <tr><td>IMAP security</td><td><span class="segmented" data-setting="imap_ssl">
+    <table class="connection">
+      <tr><th></th><th>Home Assistant</th><th>Mail apps in your network</th></tr>
+      <tr><td>Server</td><td><code id="hostname">…</code></td><td data-network="host"></td></tr>
+      <tr><td>IMAP port</td><td><code id="imap-port">…</code></td><td data-network="imap_port"></td></tr>
+      <tr><td>SMTP port</td><td><code id="smtp-port">…</code></td><td data-network="smtp_port"></td></tr>
+      <tr><td>IMAP security</td><td colspan="2"><span class="segmented" data-setting="imap_ssl">
         <button type="button" data-value="false">STARTTLS</button><button type="button" data-value="true">SSL</button></span></td></tr>
-      <tr><td>SMTP security</td><td><span class="segmented" data-setting="smtp_ssl">
+      <tr><td>SMTP security</td><td colspan="2"><span class="segmented" data-setting="smtp_ssl">
         <button type="button" data-value="false">STARTTLS</button><button type="button" data-value="true">SSL</button></span></td></tr>
     </table>
-    <p class="muted">Bridge uses its own self-signed certificate, so turn off certificate verification in the client.</p>
+    <p class="muted hint" id="ports-closed" hidden>To use a mail app in your network, set host ports for IMAP
+      and SMTP under <em>Settings → Apps → Proton Bridge → Configuration → Network</em>.</p>
+    <ul class="hints">
+      <li><strong>Username and password:</strong> per account under <em>Mailbox details</em>.</li>
+      <li><strong>Certificate:</strong> Bridge uses its own self-signed certificate. Turn off certificate
+        verification in the mail app.</li>
+    </ul>
   </section>
 </main>
 
@@ -139,11 +159,18 @@
         <tr><td>Address mode</td><td><span class="segmented" data-action="split">
           <button type="button" data-value="false">Combined</button><button type="button" data-value="true">Split</button></span></td></tr>
         <tr><td>Username</td><td data-field="addresses"></td></tr>
-        <tr><td>Password</td><td><code data-field="password"></code></td></tr>
+        <tr><td>Password</td><td><span class="secret"><code data-field="password">••••••••••••</code>
+          <button type="button" class="icon" data-action="reveal" aria-pressed="false" title="Show password"
+            aria-label="Show password"><svg class="off" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="on" viewBox="0 0 24 24"><path d="M9.9 5.2A9.6 9.6 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-2.2 3.2M6.6 6.6A16.6 16.6 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6M3 3l18 18M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button>
+          <button type="button" class="icon" data-action="copy" title="Copy password"
+            aria-label="Copy password"><svg class="off" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg><svg class="on" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg></button></span>
+          <div class="muted hint">Generated by Bridge for mail apps. Not your Proton password.</div></td></tr>
       </table>
-      <p class="muted">The password is generated by Bridge for mail clients; it is not your Proton password.
-        In combined mode every address uses the first address as username; in split mode each address is
-        its own mailbox. Switching the mode means setting up the mail clients again.</p>
+      <ul class="hints">
+        <li><strong>Combined:</strong> all addresses share one mailbox. The username is the first address.</li>
+        <li><strong>Split:</strong> every address is its own mailbox with its own username.</li>
+        <li><strong>Switching the mode</strong> resynchronizes the account; set up the mail apps again afterwards.</li>
+      </ul>
     </div>
   </div>
 </template>
@@ -152,6 +179,9 @@
 "use strict";
 const $ = (selector, root = document) => root.querySelector(selector);
 const openDetails = new Set();
+const revealed = new Set();
+const passwords = new Map();
+const MASK = "••••••••••••";
 let addRequested = false;
 
 async function api(path, body) {
@@ -229,10 +259,33 @@ async function showDetails(node, id) {
   details.hidden = false;
   try {
     const { password } = await api(`api/users/${encodeURIComponent(id)}/credentials`);
-    $('[data-field="password"]', node).textContent = password;
+    passwords.set(id, password);
+    showPassword(node, id);
   } catch (error) {
     $('[data-field="password"]', node).textContent = error.message;
   }
+}
+
+function showPassword(node, id) {
+  const shown = revealed.has(id);
+  $('[data-field="password"]', node).textContent = shown ? passwords.get(id) || "" : MASK;
+  const button = $('[data-action="reveal"]', node);
+  button.setAttribute("aria-pressed", String(shown));
+  button.title = shown ? "Hide password" : "Show password";
+  button.setAttribute("aria-label", button.title);
+}
+
+// navigator.clipboard needs a secure context, which Home Assistant over plain HTTP is not.
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return; } catch { /* fall back below */ }
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.style.cssText = "position:fixed;opacity:0";
+  document.body.append(area);
+  area.select();
+  const copied = document.execCommand("copy");
+  area.remove();
+  if (!copied) throw new Error("The browser did not allow copying.");
 }
 
 function renderLogin(login) {
@@ -256,6 +309,16 @@ function render(state) {
   $("#hostname").textContent = state.hostname;
   $("#imap-port").textContent = state.imap.port;
   $("#smtp-port").textContent = state.smtp.port;
+  const network = state.network || {};
+  for (const cell of document.querySelectorAll("[data-network]")) {
+    const value = network[cell.dataset.network];
+    const code = document.createElement("code");
+    code.textContent = value;
+    cell.replaceChildren(value ? code : cell.dataset.network === "host"
+      ? "IP address of Home Assistant" : "not open");
+    cell.classList.toggle("muted", !value);
+  }
+  $("#ports-closed").hidden = Boolean(network.imap_port && network.smtp_port);
   setSegmented($('[data-setting="imap_ssl"]'), state.imap.ssl);
   setSegmented($('[data-setting="smtp_ssl"]'), state.smtp.ssl);
 
@@ -328,6 +391,14 @@ $("#accounts").addEventListener("click", (event) => {
   if (action === "details") {
     if (openDetails.delete(id)) $('[data-field="details"]', node).hidden = true;
     else { openDetails.add(id); showDetails(node, id); }
+  } else if (action === "reveal") {
+    if (!revealed.delete(id)) revealed.add(id);
+    showPassword(node, id);
+  } else if (action === "copy" && passwords.has(id)) {
+    copyText(passwords.get(id)).then(() => {
+      button.classList.add("done");
+      setTimeout(() => button.classList.remove("done"), 1500);
+    }, (error) => alert(error.message));
   } else if (action === "signin") {
     addRequested = true;
     const form = $("#form-credentials");
