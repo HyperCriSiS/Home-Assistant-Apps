@@ -63,7 +63,7 @@ jobs:
       # The release itself is prepared and merged by the release agent
       # (repair-app-updates.yml). APP_REPAIR=false falls back to the merge below.
       - name: Hand the release to the release agent
-        if: steps.gate.outputs.action == 'promote' && vars.APP_REPAIR != 'false'
+        if: contains(fromJSON('["promote", "review"]'), steps.gate.outputs.action) && vars.APP_REPAIR != 'false'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run repair-app-updates.yml --repo "$GITHUB_REPOSITORY" --ref main -f app=calibre
