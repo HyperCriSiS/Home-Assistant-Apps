@@ -52,10 +52,13 @@ and the development store are still synced.
 | Bot identity | `github-actions[bot]`, `github.token` | every workflow |
 | Merge method | squash only on `main`; fast-forward and deletion blocked on `dev-*` and `dev-store` | repository rulesets |
 
-The release gates accept only commits produced by the trusted updater of that
-App (version pins, generated build arguments, changelog lines). Any other commit
-on `dev-<app>` keeps the manual release flow in `promote.yml`; the automation
-then skips silently every hour until a manual release has been made.
+The release gates merge on their own only commits produced by the trusted
+updater of that App (version pins, generated build arguments, changelog lines).
+Any other commit on `dev-<app>` (Inbox Zero excepted) goes to the release agent
+once the newest one has been there 3 hours and the App validation of the
+`dev-<app>` head is green: the agent reviews the manual work, fixes what is
+wrong and releases it, or stops for the owner. With `APP_REPAIR=false` such a
+release stays manual in `promote.yml`.
 
 ## Per-App status
 

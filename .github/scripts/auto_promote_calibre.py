@@ -3,7 +3,8 @@
 
 Only CWA/Shelfmark pin updates produced by the trusted Calibre AIO updater may
 be promoted automatically, 3 hours after the newest one reached dev-calibre.
-Anything else on dev-calibre keeps the manual release pull request flow.
+Anything else on dev-calibre goes to the release agent for review once it has
+been there 3 hours and validated.
 
 Invoked only by the trusted main-branch workflow. Never execute this helper
 from a pull request checkout in a privileged job.
@@ -139,12 +140,16 @@ def gate(repository: str, now: float) -> dict[str, str]:
     changed = set(git("diff", "--name-only", main_sha, dev_sha).splitlines())
     if not changed:
         raise Skip("dev-calibre has nothing to release")
-    if not changed <= ALLOWED_FILES:
-        raise Skip("dev-calibre contains changes beyond automated updates; release manually")
-    newest = shared.check_history(
-        repository, main_sha, dev_sha,
-        sync_subject=SYNC_SUBJECT, allowed=ALLOWED_FILES, titles=UPDATE_TITLES, dev=DEV,
-    )
+    try:
+        if not changed <= ALLOWED_FILES:
+            raise shared.Manual("dev-calibre contains changes beyond automated updates")
+        newest = shared.check_history(
+            repository, main_sha, dev_sha,
+            sync_subject=SYNC_SUBJECT, allowed=ALLOWED_FILES, titles=UPDATE_TITLES, dev=DEV,
+        )
+    except shared.Manual:
+        release_pr(repository, dev_sha)  # a held or draft release PR stops the agent too
+        return shared.review(repository, main_sha, dev_sha, now, WORKFLOW, DEV, "calibre")
 
     stable = {path: show(main_sha, path) for path in ALLOWED_FILES}
     candidate = {path: show(dev_sha, path) for path in ALLOWED_FILES}
