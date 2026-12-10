@@ -94,7 +94,7 @@ A Trilium release PR is always `dev-trilium -> main`. An MCPHub release PR is al
 - `validate-mcphub.yml` and the Home Assistant OS test (`haos-qemu-mcphub.yml`) both passed for that exact commit. That test boots a disposable official Home Assistant OS VM on a GitHub-hosted runner, installs, builds, starts and restarts MCPHub, and probes Ingress and the LAN MCP port.
 - The release candidate is validated again and merged only if `main`, `dev-mcphub` and the candidate commit are unchanged. If stable validation fails after the merge, a revert PR and an issue are opened; the revert is never merged automatically.
 
-Any other change on `dev-mcphub` keeps the manual release PR. Enable with the repository variable `MCPHUB_AUTO_PROMOTE=true`; pause by setting it to `false` or by labelling the release PR `hold`.
+After 3 hours and a green validation of the `dev-*` head, the release agent (`repair-app-updates.yml`) reviews any other change and releases it (with `APP_REPAIR=false` it keeps the manual release PR). Enable with the repository variable `MCPHUB_AUTO_PROMOTE=true`; pause by setting it to `false` or by labelling the release PR `hold`.
 
 Use short-lived `feature/*`, `fix/*`, `refactor/*`, `test/*`, `docs/*`, `chore/*`, and `hotfix/*` branches where useful, targeting the corresponding App development branch.
 
@@ -139,8 +139,9 @@ versions stay manual; each new upstream release is stable; the newest update has
 `validate-calibre-aio.yml` passed for that exact commit. A failing stable
 validation after the merge opens a revert PR and an issue.
 
-Any other change keeps the manual release PR prepared by `promote.yml` (app
-`calibre`) after live HAOS testing. Enable with the repository variable
+Any other change goes to the release agent (`repair-app-updates.yml`) after 3
+hours and a green validation; with `APP_REPAIR=false` it keeps the manual
+release PR prepared by `promote.yml` (app `calibre`) after live HAOS testing. Enable with the repository variable
 `CALIBRE_AUTO_PROMOTE=true`; pause by setting it to `false` or by labelling the
 release PR `hold`.
 
@@ -214,7 +215,8 @@ and package checksum still match the pins; the newest update has been on
 that exact commit. A failing stable validation after the merge opens a revert
 PR and an issue.
 
-Any other change keeps the manual release PR prepared by `promote.yml` (app
-`proton-bridge`) after testing in Home Assistant. Enable with the repository
+Any other change goes to the release agent (`repair-app-updates.yml`) after 3
+hours and a green validation; with `APP_REPAIR=false` it keeps the manual
+release PR prepared by `promote.yml` (app `proton-bridge`) after testing in Home Assistant. Enable with the repository
 variable `PROTON_BRIDGE_AUTO_PROMOTE=true`; pause by setting it to `false` or by
 labelling the release PR `hold`.
