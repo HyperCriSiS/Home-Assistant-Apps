@@ -5,30 +5,7 @@
 ### Changed
 
 - Update Shelfmark to v1.8.0.
-
-## v2026.11.26
-
-### Changed
-
-- Update CWA to v4.0.8 and Shelfmark to v1.7.2.
-
-## v2026.11.25
-
-### Changed
-
-- Update CWA to v4.0.8 and Shelfmark to v1.7.1.
-
-## v2026.11.18
-
-### Changed
-
 - New option `audiobook_dir` (default `calibre-aio/audiobooks`): audiobooks downloaded with Shelfmark live under `/share` next to the library instead of in the private App folder; existing audiobooks move there on the next start and no longer enlarge App backups.
-
-## v2026.11.16
-
-### Changed
-
-- Update CWA to v4.0.8 and Shelfmark to v1.7.0.
 
 ## v2026.11.10
 

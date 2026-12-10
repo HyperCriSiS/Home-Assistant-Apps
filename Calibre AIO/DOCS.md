@@ -190,8 +190,8 @@ audiobook library server. No Audiobookshelf integration is bundled.
 | Shelfmark audiobooks | `/share/<audiobook_dir>` (via `/data/shelfmark-audiobooks`) |
 
 > [!WARNING]
-> An HA backup of this App contains only the private `/data` folder: CWA state,
-> Shelfmark settings. Every book file lives under `/share`: the library, the
+> An HA backup of this App contains only the private `/data` folder: CWA state
+> and Shelfmark settings. Every book file lives under `/share`: the library, the
 > ingest folder, CWA's safety copies and the audiobooks. They are **never part of
 > the App backup** and are covered by the **Share** folder of an HA backup:
 > tick **Share** to include them, untick it when you back them up by other means.
