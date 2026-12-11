@@ -8,7 +8,7 @@
 
 ### Upgrade notes
 
-- **Skills and MCPB servers from earlier versions are lost with this update** and cannot be recovered: MCPHub kept them inside the container, which every App update replaces. Import your Skills again and upload MCPB packages again after updating. The App log names each server whose MCPB files are missing.
+- **Skills and uploaded MCPB servers imported with earlier versions are lost with this update and cannot be recovered.** Earlier versions stored them inside the container, so every earlier App update already deleted them. After updating, import your Skills again and upload your MCPB packages again. The App log names each MCP server whose MCPB files are missing.
 
 ## v2026.12.09
 

@@ -460,7 +460,10 @@ token_after="$(docker exec "${CONTAINER}" cat /data/secrets/mcphub_tunnel_token)
   exit 1
 }
 
-skills_after="$(ingress_curl --fail --silent --show-error "http://${CONTAINER}:8099/api/skills")"
+# nginx starts listening on 8099 after MCPHub is ready, so retry the first call.
+skills_after="$(ingress_curl --fail --silent --show-error \
+  --retry 30 --retry-delay 1 --retry-connrefused \
+  "http://${CONTAINER}:8099/api/skills")"
 grep -q '"ci-persistence"' <<<"${skills_after}" || {
   echo "Imported Skill was lost when the container was recreated" >&2
   exit 1
