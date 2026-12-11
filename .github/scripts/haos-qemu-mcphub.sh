@@ -227,7 +227,6 @@ local_apps="${WORK}/data/supervisor/addons/local"
 if sudo test -d "${WORK}/data/supervisor/apps"; then
   local_apps="${WORK}/data/supervisor/apps/local"
 fi
-vm_app="/mnt/data/supervisor/${local_apps#"${WORK}/data/supervisor/"}/mcphub_ci"
 target="${local_apps}/mcphub_ci"
 if [[ -n "${stable}" ]]; then
   # The released version is what Supervisor discovers first. The tested
@@ -354,7 +353,8 @@ if [[ -n "${stable}" ]]; then
   import_skill ci-stable
 
   log "Update MCPHub ${stable} to ${expected} through the Supervisor"
-  console_ok "rm -rf ${vm_app} && cp -a /mnt/data/haos-ci/candidate ${vm_app}" >/dev/null
+  # Supervisor moves addons/local to apps/local on its first start.
+  console_ok "for d in /mnt/data/supervisor/a*/local/mcphub_ci; do rm -rf \$d && cp -a /mnt/data/haos-ci/candidate \$d; done" >/dev/null
   latest=""
   for _ in $(seq 1 30); do
     supervisor POST addons/reload 300 >/dev/null 2>&1 || true
