@@ -1,5 +1,11 @@
 # Changelog
 
+## v2026.12.11
+
+### Changed
+
+- Updated bundled OpenAI tunnel-client v0.0.22 to v0.0.23.
+
 ## v2026.12.10
 
 ### Fixed
