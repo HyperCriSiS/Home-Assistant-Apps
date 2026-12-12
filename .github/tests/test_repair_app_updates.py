@@ -39,6 +39,11 @@ class RepairWorkflowTests(unittest.TestCase):
                        "validate-mcphub.yml"):
             self.assertIn(needed, self.text)
 
+    def test_manual_work_waits_for_the_owner(self):
+        for needed in ("--add-label hold", "The owner approves by removing hold",
+                       "never remove hold from a release PR to main", '"unlabeled" event'):
+            self.assertIn(needed, self.text)
+
     def test_listed_workflows_exist(self):
         names = {yaml.safe_load(path.read_text())["name"] for path in WORKFLOWS.glob("*.yml")}
         self.assertLessEqual(set(self.workflow[True]["workflow_run"]["workflows"]), names)

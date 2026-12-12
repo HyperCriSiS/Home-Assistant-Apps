@@ -24,7 +24,10 @@ repair-app-updates.yml          also fixes a failed update, validation or promot
 
 Every step is fail closed: a step that cannot prove its precondition skips or
 puts the pull request on hold with the label `hold`. Removing the label resumes
-the automation. Scheduled workflows run only from `main`; a workflow that exists
+the automation. Manual work on a development branch (anything beyond bot updates)
+is never released on its own: the release agent opens the release pull request
+with `hold`, and upstream updates that arrive meanwhile wait with it. Removing
+`hold` is the owner's approval. Scheduled workflows run only from `main`; a workflow that exists
 only on a development branch never runs on its schedule.
 
 A release reaches `main` as one squashed commit, so `sync-dev-bases.yml` can

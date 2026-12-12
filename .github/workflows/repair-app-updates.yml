@@ -220,6 +220,16 @@ jobs:
             3. Run gh workflow run promote.yml -f app=<app> and wait for it. It
                opens the release PR from dev-<app> (MCPHub: from
                release/mcphub-candidate).
+               Owner approval: when step 1 found unreleased commits that are not
+               bot updates, release preparations or main syncs, the owner releases
+               them, not you. If the release PR did not exist before step 3, add
+               the label hold to it (gh pr edit <number> --add-label hold) and stop
+               without merging; this is not a problem, so do not write the
+               needs-owner file. The owner approves by removing hold. Upstream
+               updates keep landing on dev-<app> meanwhile and wait for the same
+               approval. If hold was removed but dev-<app> gained such commits
+               after its last removal (gh api repos/<repo>/issues/<number>/events:
+               the newest "unlabeled" event for hold), add hold again and stop.
             4. Before merging the release PR, all of these must hold for its exact
                head commit, otherwise do not merge:
                - The App validation passed on the PR head branch. Dispatch it
@@ -251,7 +261,7 @@ jobs:
             3. Merge into dev-<app> with gh pr merge --squash --delete-branch only when
                validation for its exact head commit is green. Remove a hold label set
                by github-actions[bot] after fixing its cause; never touch a hold set
-               by a person.
+               by a person, and never remove hold from a release PR to main.
             4. A fix merged into dev-<app> is released by a later "Release due" run
                once it has been on dev-<app> for 4 hours.
 
