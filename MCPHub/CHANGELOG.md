@@ -1,7 +1,7 @@
 # Changelog
 
-## v2026.12.12-dev.338
+## v2026.12.12-1-dev.339
 
 ### Commits in this Dev build
 
-- [`1663dda`](https://github.com/HyperCriSiS/Home-Assistant-Apps/commit/1663ddabc7e4ca32dcde817fa296256ec1e14f18) fix(mcphub): wrap long native OAuth translation lines (#308)
+- [`7a21adf`](https://github.com/HyperCriSiS/Home-Assistant-Apps/commit/7a21adf0908b87fd1b7e51ee798f8d76bee928f5) chore(mcphub): update upstream to 1.3.11 (#309)
