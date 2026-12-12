@@ -17,7 +17,7 @@ GROUPS = {
     "openai": (
         "tunnel_enabled", "openai_runtime_api_key", "tunnel_id", "tunnel_mcp_path",
     ),
-    "remote_access": ("external_url",),
+    "remote_access": ("external_url", "native_oauth"),
     "home_assistant": (
         "home_assistant_mcp_enabled", "home_assistant_mcp_server_name",
         "home_assistant_mcp_auth_mode", "home_assistant_mcp_user_token",
