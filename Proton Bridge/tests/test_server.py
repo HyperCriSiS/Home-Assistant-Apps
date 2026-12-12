@@ -5,9 +5,14 @@
 import base64
 import http.client
 import json
+import os
+import socket
+import tempfile
 import threading
 import unittest
 from http.server import ThreadingHTTPServer
+from pathlib import Path
+from unittest.mock import patch
 
 import grpc
 from google.protobuf import wrappers_pb2
@@ -152,12 +157,37 @@ class BridgeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.bridge.login_hv()
 
-    def test_security_change_keeps_bridge_ports(self):
-        self.bridge.set_security(True, False)
+    def test_imap_and_smtp_always_use_ssl_and_keep_bridge_ports(self):
+        self.bridge.require_ssl()
         method, request = self.bridge.stub.calls[-1]
         self.assertEqual(method, "SetMailServerSettings")
         self.assertEqual((request.imapPort, request.smtpPort), (1143, 1025))
-        self.assertEqual((request.useSSLForImap, request.useSSLForSmtp), (True, False))
+        self.assertEqual((request.useSSLForImap, request.useSSLForSmtp), (True, True))
+
+
+class SecretTests(unittest.TestCase):
+    def test_an_unfinished_sign_in_forgets_the_password(self):
+        state = server.State()
+        state.login.update(step="hv", username="max@example.com")
+        state.login_password = "secret"
+        state.expire_login({"step": "hv"})  # an older sign-in: nothing happens
+        self.assertEqual(state.login_password, "secret")
+        state.expire_login(state.login)
+        self.assertIsNone(state.login_password)
+        self.assertEqual(state.login["step"], "idle")
+        self.assertIn("timed out", state.login["error"])
+
+    def test_bridge_runs_without_the_supervisor_token(self):
+        bridge = server.Bridge(server.State())
+        bridge.stopping.set()
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch.dict(os.environ, {"SUPERVISOR_TOKEN": "token"}), \
+                patch.object(server, "SERVER_CONFIG", Path(tmp) / "grpcServerConfig.json"), \
+                patch.object(server.subprocess, "Popen") as popen:
+            with self.assertRaises(RuntimeError):
+                bridge.start()
+        self.assertNotIn("SUPERVISOR_TOKEN", popen.call_args.kwargs["env"])
+        self.assertIn("HOME", popen.call_args.kwargs["env"])
 
 
 class NetworkTests(unittest.TestCase):
@@ -264,6 +294,12 @@ class HandlerTests(unittest.TestCase):
         self.request("POST", "/api/users/u1/split-mode", json.dumps({"active": True}))
         self.assertEqual(self.bridge.calls[-1][1], pb.UserSplitModeRequest(userID="u1", active=True))
         self.assertEqual(self.request("POST", "/api/users/../logout", "{}")[0], 404)
+
+    def test_a_negative_content_length_is_answered_at_once(self):
+        with socket.create_connection(self.server.server_address, timeout=5) as client:
+            client.sendall(b"POST /api/login HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\n"
+                           b"Content-Length: -1\r\n\r\n")
+            self.assertIn(b" 400 ", client.recv(200))
 
     def test_bridge_errors_are_reported(self):
         status, data = self.request("GET", "/api/users/u1/credentials")

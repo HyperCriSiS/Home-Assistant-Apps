@@ -20,28 +20,22 @@ if [[ ! -f "${PASSWORD_STORE_DIR}/.gpg-id" ]]; then
   pass init "${fingerprint}"
 fi
 
-# The message store (gluon) and its sync state grow with the mailbox, so they
-# live in /share and stay out of App backups. Bridge syncs again by itself when
-# they are missing. The folder carries the App's host name, so a Dev store
-# install with the same account never shares it.
-store="/share/proton_bridge/$(hostname)"
-link_to_share() {
-  local link="$1" target="${store}/$2"
-  mkdir -p "${target}" "$(dirname "${link}")"
-  if [[ -d "${link}" && ! -L "${link}" ]]; then
-    echo "[INFO] Moving ${link} to ${target}"
-    cp -a "${link}/." "${target}/"
-    rm -rf "${link}"
+# The message store (gluon) and its sync state stay in /data, where no other
+# App can reach them; backup_exclude keeps them out of backups. Earlier
+# development builds linked them into /share: drop those links, Bridge then
+# synchronizes the mailbox again.
+for store in "${HOME}/.local/share/protonmail/bridge-v3/gluon" "${HOME}/.config/protonmail/bridge-v3/imap-sync"; do
+  if [[ -L "${store}" ]]; then
+    echo "[INFO] Moving ${store} back into /data; Bridge synchronizes the mailbox again"
+    rm -f "${store}"
   fi
-  ln -sfn "${target}" "${link}"
-}
-link_to_share "${HOME}/.local/share/protonmail/bridge-v3/gluon" gluon
-link_to_share "${HOME}/.config/protonmail/bridge-v3/imap-sync" imap-sync
+done
 
 # Bridge listens on 127.0.0.1 only (IMAP 1143, SMTP 1025) and expects its
 # clients there; these forwards make both reachable from Home Assistant.
-socat TCP-LISTEN:9143,fork,reuseaddr TCP:127.0.0.1:1143 &
-socat TCP-LISTEN:9025,fork,reuseaddr TCP:127.0.0.1:1025 &
+# Only the web UI needs the Supervisor token.
+env -u SUPERVISOR_TOKEN socat TCP-LISTEN:9143,fork,reuseaddr TCP:127.0.0.1:1143 &
+env -u SUPERVISOR_TOKEN socat TCP-LISTEN:9025,fork,reuseaddr TCP:127.0.0.1:1025 &
 
 # The web UI starts Bridge, talks to it over its gRPC interface and stops it.
 exec python3 -u /app/server.py
