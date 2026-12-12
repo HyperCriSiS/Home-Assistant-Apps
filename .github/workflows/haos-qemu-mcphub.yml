@@ -50,7 +50,7 @@ jobs:
         )
       }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 90
     env:
       TEST_SHA: >-
         ${{ inputs.sha ||
@@ -74,6 +74,10 @@ jobs:
           git cat-file -e "${sha}^{commit}" || git fetch --no-tags origin "$sha"
           mkdir -p "$RUNNER_TEMP/source"
           git archive "$sha" MCPHub | tar -x -C "$RUNNER_TEMP/source"
+          # The released version users run today: the upgrade starts from it.
+          git fetch --no-tags origin main
+          mkdir -p "$RUNNER_TEMP/stable"
+          git archive FETCH_HEAD MCPHub | tar -x -C "$RUNNER_TEMP/stable"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
       - name: Find latest stable Home Assistant OS
@@ -104,4 +108,5 @@ jobs:
           HAOS_VERSION: ${{ steps.haos.outputs.version }}
           SHA: ${{ steps.source.outputs.sha }}
           HAOS_PREBUILT_IMAGE: ${{ inputs.prebuilt && 'true' || 'false' }}
+          HAOS_STABLE_DIR: ${{ runner.temp }}/stable/MCPHub
         run: bash .github/scripts/haos-qemu-mcphub.sh "$RUNNER_TEMP/source/MCPHub" "$SHA"
