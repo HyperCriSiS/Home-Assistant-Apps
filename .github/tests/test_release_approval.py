@@ -65,6 +65,8 @@ class ManualCommitTests(unittest.TestCase):
         self.addCleanup(os.chdir, self.cwd)
         self.git("init", "-q", "-b", "main")
         self.git("config", "commit.gpgsign", "false")
+        self.git("config", "user.name", "Max")
+        self.git("config", "user.email", "user@example.com")
         self.git("remote", "add", "origin", self.tmp.name)
         self.write("README.md", "stable\n")
         self.commit("stable", bot=False, when=1_700_000_000)
