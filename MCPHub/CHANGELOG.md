@@ -6,8 +6,6 @@
 
 - Updated bundled OpenAI tunnel-client v0.0.22 to v0.0.23.
 
-## v2026.12.10
-
 ### Fixed
 
 - Imported Skills and servers installed from MCPB packages are kept in the App's persistent storage. They survive App updates and are part of Home Assistant backups.
