@@ -161,8 +161,12 @@ jobs:
           assert home_assistant["home_assistant_mcp_auth_mode"] == "restricted_user"
           assert home_assistant["home_assistant_mcp_url"] == "http://homeassistant:8123/api/mcp"
           assert config["options"]["openai"]["tunnel_enabled"] is False
-          assert config["options"]["remote_access"] == {"external_url": ""}
-          assert config["schema"]["remote_access"] == {"external_url": "str?"}
+          assert config["options"]["remote_access"] == {
+              "external_url": "", "native_oauth": False,
+          }
+          assert config["schema"]["remote_access"] == {
+              "external_url": "str?", "native_oauth": "bool?",
+          }
           # Cloudflare and Tailscale run in their own Apps against port 3001.
           assert config["ports"] == {"3001/tcp": 3001}
           assert config["hassio_api"] is True
