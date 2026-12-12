@@ -1,6 +1,6 @@
 ---
 name: "MCPHub"
-version: "v2026.12.11"
+version: "v2026.12.12"
 image: "ghcr.io/hypercrisis/mcphub"
 slug: mcphub
 description: >-
