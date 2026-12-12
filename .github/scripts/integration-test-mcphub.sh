@@ -15,6 +15,18 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# MCPHub stores some data relative to its working directory instead of the
+# settings path (Skills, MCPB uploads). Every such use was reviewed; a new or
+# changed one must be checked for data outside /app/data, which run.sh links
+# to persistent storage, before the list is updated.
+cwd_uses="$(docker run --rm --entrypoint sh "${IMAGE}" -c \
+  'cd /app/dist && grep -r --include=*.js "process.cwd()" . | sed -E "s/[[:space:]]+/ /g; s/: /:/; s/ \$//" | LC_ALL=C sort')"
+if ! diff -u "$(dirname "$0")/../../MCPHub/tests/upstream_working_directory_paths.txt" - <<<"${cwd_uses}"; then
+  echo "MCPHub's working-directory paths changed: check for data stored outside /app/data," >&2
+  echo "then update MCPHub/tests/upstream_working_directory_paths.txt" >&2
+  exit 1
+fi
+
 docker network create --subnet 172.30.32.0/24 "${NETWORK}" >/dev/null
 docker volume create "${VOLUME}" >/dev/null
 
@@ -63,8 +75,9 @@ wait_ready() {
   return 1
 }
 
+# -i lets a caller stream an upload on stdin.
 ingress_curl() {
-  docker run --rm \
+  docker run --rm -i \
     --network "${NETWORK}" \
     --ip 172.30.32.2 \
     "${INGRESS_IMAGE}" \
@@ -403,6 +416,40 @@ if docker exec "${CONTAINER}" grep -q '"HomeAssistant MCP (official)"' /data/mcp
   exit 1
 fi
 
+# Skills and uploaded MCPB servers live in MCPHub's data/ directory, which
+# must be persistent App storage: an App update replaces the container.
+python3 - <<'PYZIP' | ingress_curl --fail --silent --show-error --output /dev/null \
+  --form "archive=@-;filename=ci-persistence.zip" "http://${CONTAINER}:8099/api/skills"
+import io
+import sys
+import zipfile
+buffer = io.BytesIO()
+with zipfile.ZipFile(buffer, "w") as archive:
+    archive.writestr(
+        "ci-persistence/SKILL.md",
+        "---\nname: ci-persistence\ndescription: Imported Skills survive App updates.\n---\n\nTest Skill.\n",
+    )
+sys.stdout.buffer.write(buffer.getvalue())
+PYZIP
+docker exec "${CONTAINER}" test -f /data/mcphub/app-data/skills/ci-persistence/SKILL.md || {
+  echo "Imported Skill was not written to persistent App storage" >&2
+  exit 1
+}
+
+# Nothing MCPHub keeps may be written to the container layer, which an App
+# update discards. Only written paths count, not the directories above them.
+# Allowed: temporary files, nginx runtime state, logs and generated config,
+# Python bytecode caches, the /data mount point and the /app/data link.
+layer_writes="$(docker diff "${CONTAINER}" | awk '$1 != "D" {print $2}' | LC_ALL=C sort \
+  | awk 'NR > 1 && index($0, prev "/") != 1 {print prev} {prev = $0} END {if (NR) print prev}' \
+  | grep -vE -e '^/(tmp|run|var/run|var/lib/nginx|var/log/nginx)(/|$)' -e '/__pycache__/' \
+    -e '^/etc/nginx/conf\.d/mcphub\.conf$' -e '^/(app/data|data)$' || true)"
+if [[ -n "${layer_writes}" ]]; then
+  echo "Files written outside persistent App storage:" >&2
+  printf '%s\n' "${layer_writes}" >&2
+  exit 1
+fi
+
 docker rm -f "${CONTAINER}" >/dev/null
 start_addon
 wait_ready
@@ -410,6 +457,15 @@ wait_ready
 token_after="$(docker exec "${CONTAINER}" cat /data/secrets/mcphub_tunnel_token)"
 [[ "${token_before}" == "${token_after}" ]] || {
   echo "Persistent internal bearer token changed after restart" >&2
+  exit 1
+}
+
+# nginx starts listening on 8099 after MCPHub is ready, so retry the first call.
+skills_after="$(ingress_curl --fail --silent --show-error \
+  --retry 30 --retry-delay 1 --retry-connrefused \
+  "http://${CONTAINER}:8099/api/skills")"
+grep -q '"ci-persistence"' <<<"${skills_after}" || {
+  echo "Imported Skill was lost when the container was recreated" >&2
   exit 1
 }
 
