@@ -1,21 +1,9 @@
 # Changelog
 
-## v2026.12.11
-
-### Changed
-
-- Updated bundled OpenAI tunnel-client v0.0.22 to v0.0.23.
-
-### Fixed
-
-- Imported Skills and servers installed from MCPB packages are kept in the App's persistent storage. They survive App updates and are part of Home Assistant backups.
-
-### Upgrade notes
-
-- **Skills and uploaded MCPB servers imported with earlier versions are lost with this update and cannot be recovered.** Earlier versions stored them inside the container, so every earlier App update already deleted them. After updating, import your Skills again and upload your MCPB packages again. The App log names each MCP server whose MCPB files are missing.
-
-## v2026.12.09
+## v2026.12.11-dev.336
 
 ### Commits in this Dev build
 
-- [`2c9ea95`](https://github.com/HyperCriSiS/Home-Assistant-Apps/commit/2c9ea95765e31c6ef932b29be96c9cd0a379bcb2) chore(mcphub): update OpenAI tunnel client (#305)
+- [`0cd3bf0`](https://github.com/HyperCriSiS/Home-Assistant-Apps/commit/0cd3bf01053425748040012d24af5402947e29bb) Merge remote-tracking branch 'origin/main' into dev-mcphub
+- [`a22bc15`](https://github.com/HyperCriSiS/Home-Assistant-Apps/commit/a22bc1541eedf1c2167ba535f85a142069fe0242) release(mcphub): validated candidate (#306)
+- [`d6c0c25`](https://github.com/HyperCriSiS/Home-Assistant-Apps/commit/d6c0c25b8fa4739463a9dffc8c39f831d7f8c426) test(mcphub): cover upgrade, Skill persistence and backups on real HAOS (#304)

@@ -1,5 +1,25 @@
 [
   {
+    "revision": 336,
+    "version": "v2026.12.11-dev.336",
+    "source_sha": "0cd3bf01053425748040012d24af5402947e29bb",
+    "baseline": false,
+    "commits": [
+      {
+        "sha": "0cd3bf01053425748040012d24af5402947e29bb",
+        "subject": "Merge remote-tracking branch 'origin/main' into dev-mcphub"
+      },
+      {
+        "sha": "a22bc1541eedf1c2167ba535f85a142069fe0242",
+        "subject": "release(mcphub): validated candidate (#306)"
+      },
+      {
+        "sha": "d6c0c25b8fa4739463a9dffc8c39f831d7f8c426",
+        "subject": "test(mcphub): cover upgrade, Skill persistence and backups on real HAOS (#304)"
+      }
+    ]
+  },
+  {
     "revision": 334,
     "version": "v2026.12.11-dev.334",
     "source_sha": "2c9ea95765e31c6ef932b29be96c9cd0a379bcb2",
