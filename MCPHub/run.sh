@@ -3,6 +3,7 @@ set -Eeuo pipefail
 
 readonly OPTIONS_FILE="/data/options.json"
 readonly MCPHUB_DATA_DIR="/data/mcphub"
+readonly MCPHUB_APP_DATA_DIR="${MCPHUB_DATA_DIR}/app-data"
 readonly SECRET_DIR="/data/secrets"
 readonly JWT_SECRET_FILE="${SECRET_DIR}/mcphub_jwt_secret"
 readonly HA_INGRESS_PROXY_SECRET_FILE="${SECRET_DIR}/mcphub_ha_ingress_proxy_secret"
@@ -108,6 +109,18 @@ ha_mcp_url="$(option ha_mcp_url)"
 mkdir -p     "${MCPHUB_DATA_DIR}"     "${SECRET_DIR}"     /data/home     /data/cache/npm     /data/cache/uv
 
 chmod 0700 "${SECRET_DIR}"
+
+# MCPHub keeps Skills and uploaded MCPB servers in data/ below its working
+# directory, which upstream expects to be a volume. Link it to the App's
+# persistent storage so they survive updates and are part of backups.
+mkdir -p "${MCPHUB_APP_DATA_DIR}"
+if [[ ! -L /app/data ]]; then
+    if [[ -d /app/data ]]; then
+        cp -a -n /app/data/. "${MCPHUB_APP_DATA_DIR}/"
+        rm -rf /app/data
+    fi
+    ln -s "${MCPHUB_APP_DATA_DIR}" /app/data
+fi
 
 /usr/local/bin/prepare_mcphub_config.py
 /usr/local/bin/prepare_proxy_config.py

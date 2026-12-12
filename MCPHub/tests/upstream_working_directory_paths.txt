@@ -1,0 +1,22 @@
+./cli/profile.js:return process.env.HOME || process.env.USERPROFILE || os.homedir() || process.cwd();
+./controllers/mcpbController.js:const getMcpbUploadDir = () => path.join(process.cwd(), MCPB_UPLOAD_DIR);
+./controllers/mcpbController.js:const uploadDir = path.join(process.cwd(), 'data/uploads/mcpb');
+./server.js:// In test environments, use process.cwd() to avoid import.meta issues
+./server.js:logger.log('DEBUG: Current directory:', process.cwd());
+./server.js:return process.cwd();
+./server.js:return process.cwd();
+./services/fileStaging/paths.js:export const getStagingRoot = () => path.resolve(process.env.MCPHUB_STAGING_ROOT ?? path.join(process.cwd(), 'data', 'uploads', 'staging'));
+./services/fileStaging/paths.js:export const getStagingStateDir = () => path.resolve(process.env.MCPHUB_STAGING_STATE_DIR ?? path.join(process.cwd(), 'data', 'staging-state'));
+./services/hostedSkillCatalog.js:const storePath = () => resolve(process.cwd(), 'data', 'skills');
+./services/mcpService.js:cwd: stagingCwd ?? process.cwd(),
+./services/registry.js:const overridePath = join(process.cwd(), serviceDir, overrideFileName + fileExt);
+./utils/i18n.js:const localesDir = path.join(process.cwd(), 'locales');
+./utils/i18n.js:loadPath: path.join(process.cwd(), 'locales', '{{lng}}.json'),
+./utils/path.js:// Prioritize process.cwd() as the first location to check
+./utils/path.js:// Project root directory - use process.cwd() as a simpler alternative
+./utils/path.js:const defaultPath = path.resolve(process.cwd(), filename);
+./utils/path.js:const rootDir = process.cwd();
+./utils/path.js:path.resolve(process.cwd(), '..'));
+./utils/path.js:path.resolve(process.cwd(), filename),
+./utils/path.js:process.cwd(),
+./utils/version.js:const startPath = searchPath || process.cwd();
