@@ -24,7 +24,14 @@ repair-app-updates.yml          also fixes a failed update, validation or promot
 
 Every step is fail closed: a step that cannot prove its precondition skips or
 puts the pull request on hold with the label `hold`. Removing the label resumes
-the automation. Scheduled workflows run only from `main`; a workflow that exists
+the automation. Manual work on a development branch (anything beyond bot updates)
+is never released on its own. Before the release agent gets a release,
+`repair-app-updates.yml` runs `release_approval.py`: unreleased commits that are
+not by `github-actions[bot]` need the owner to have removed `hold` from the
+release pull request after the newest of them reached the branch. Without that
+approval the agent only opens the release pull request with `hold`, or the
+workflow labels an existing one `hold`. Upstream updates that arrive meanwhile
+wait with it and need no new approval; another manual commit does. Scheduled workflows run only from `main`; a workflow that exists
 only on a development branch never runs on its schedule.
 
 A release reaches `main` as one squashed commit, so `sync-dev-bases.yml` can
