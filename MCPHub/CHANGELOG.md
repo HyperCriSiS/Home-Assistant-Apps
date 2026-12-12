@@ -1,7 +1,7 @@
 # Changelog
 
-## v2026.12.12-dev.337
+## v2026.12.12-dev.338
 
 ### Commits in this Dev build
 
-- [`7179d96`](https://github.com/HyperCriSiS/Home-Assistant-Apps/commit/7179d96932025a9d02285a28cd32c9ac852a22d1) feat(mcphub): add opt-in native OAuth on the MCP gateway (#307)
+- [`1663dda`](https://github.com/HyperCriSiS/Home-Assistant-Apps/commit/1663ddabc7e4ca32dcde817fa296256ec1e14f18) fix(mcphub): wrap long native OAuth translation lines (#308)

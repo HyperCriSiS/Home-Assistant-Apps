@@ -1,5 +1,17 @@
 [
   {
+    "revision": 338,
+    "version": "v2026.12.12-dev.338",
+    "source_sha": "1663ddabc7e4ca32dcde817fa296256ec1e14f18",
+    "baseline": false,
+    "commits": [
+      {
+        "sha": "1663ddabc7e4ca32dcde817fa296256ec1e14f18",
+        "subject": "fix(mcphub): wrap long native OAuth translation lines (#308)"
+      }
+    ]
+  },
+  {
     "revision": 337,
     "version": "v2026.12.12-dev.337",
     "source_sha": "7179d96932025a9d02285a28cd32c9ac852a22d1",
