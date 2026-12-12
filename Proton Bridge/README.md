@@ -74,14 +74,14 @@ Add the **IMAP** integration under **Settings → Devices & services** with the 
 | Password | the password shown under **Mailbox details**, not your Proton password |
 | Verify SSL certificate | off |
 
-The IMAP integration connects with SSL, which is why the App sets **IMAP security** to **SSL** on its first start. For sending mail, the SMTP notify integration uses port `9025` with the same username and password.
+IMAP and SMTP use SSL only. For sending mail, the SMTP notify integration uses port `9025` with encryption `tls` and the same username and password.
 
 ## ✨ Features
 
 - Proton's official Bridge release on amd64; on aarch64 the same release built from Proton's source.
 - Sign-in with password, two-factor code, mailbox password and human verification in the sidebar page.
 - Several accounts, combined or split address mode, synchronization progress and storage use per account.
-- IMAP and SMTP stay inside Home Assistant unless you open the ports for other mail clients.
+- IMAP and SMTP with SSL for email programs in your network and for Home Assistant.
 - No telemetry, no self-update: Home Assistant updates the App.
 
 ## ⚙️ Configuration
@@ -90,13 +90,13 @@ The App has no options. Everything is set in the sidebar page. Ports and their p
 
 ## 💾 Data and backups
 
-Bridge's vault with the account sessions and the local keychain that protects it are stored in the App data and included in Home Assistant backups. The App uses **cold backups**: Home Assistant stops Bridge briefly while they are copied. The message store, which grows with the mailbox, lives in `/share/proton_bridge` and stays out of App backups; after a restore without it, Bridge downloads the mailbox again. Caches, logs and files Bridge rewrites at every start are left out as well.
+Bridge's vault with the account sessions and the local keychain that protects it are stored in the App data and included in Home Assistant backups. The App uses **cold backups**: Home Assistant stops Bridge briefly while they are copied. The message store, which grows with the mailbox, stays in the App data but out of backups; after a restore, Bridge downloads the mailbox again. Caches, logs and files Bridge rewrites at every start are left out as well.
 
 ## 🩺 Troubleshooting
 
 - Review the App logs under **Settings → Apps → Proton Bridge → Logs**.
 - If the IMAP integration reports a wrong password, copy the password from **Mailbox details** again; it is not your Proton password.
-- If the IMAP integration cannot connect, check that **IMAP security** is **SSL** and certificate verification is off.
+- If the IMAP integration cannot connect, check that certificate verification is off.
 - If an account shows **Signed out**, choose **Sign in** next to it.
 
 ## 💬 Support

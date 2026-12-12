@@ -3,7 +3,7 @@ name: "Proton Bridge"
 description: >-
   Proton Mail Bridge 3.27.2 - IMAP and SMTP access to Proton Mail for Home
   Assistant and local mail clients
-version: "v2026.12.10"
+version: "v2026.12.12"
 slug: proton_bridge
 url: "https://github.com/HyperCriSiS/Home-Assistant-Apps/tree/main/Proton%20Bridge"
 # Prebuilt on GitHub Actions; the Supervisor pulls instead of building locally.
@@ -22,32 +22,31 @@ boot: auto
 watchdog: "tcp://[HOST]:9143"
 # Stop Bridge while its vault is copied.
 backup: cold
-# Left out: caches, logs, update downloads, the gRPC address and token written
-# at every start, the desktop autostart entry and gpg-agent sockets.
+# Left out: the message store and its sync state (Bridge downloads the mailbox
+# again), caches, logs, update downloads, the gRPC address and token written at
+# every start, the desktop autostart entry and gpg-agent sockets.
 # tests/test_app.py and the HAOS backup test keep this list and the backup in step.
 backup_exclude:
   - "home/.cache/*"
   - "home/.config/autostart/*"
+  - "home/.config/protonmail/bridge-v3/imap-sync/*"
   - "home/.config/protonmail/bridge-v3/grpc*ServerConfig.json"
   - "home/.gnupg/S.*"
+  - "home/.local/share/protonmail/bridge-v3/gluon/*"
   - "home/.local/share/protonmail/bridge-v3/logs/*"
   - "home/.local/share/protonmail/bridge-v3/updates/*"
-# The message store lives in /share (see run.sh), outside the App backup.
-map:
-  - type: share
-    read_only: false
 # Bridge needs time to close its databases; the default is 10 seconds.
 timeout: 30
 ingress: true
 ingress_port: 8099
 # Reads the host address and host ports for the connection settings on the page.
 hassio_api: true
-# Disabled by default: Home Assistant reaches both on the internal network.
+# Open by default for email programs in the network; both accept SSL only.
 ports:
-  "9143/tcp": null
-  "9025/tcp": null
+  "9143/tcp": 9143
+  "9025/tcp": 9025
 ports_description:
-  "9143/tcp": "IMAP for mail clients in your network (not required for Home Assistant)"
-  "9025/tcp": "SMTP for mail clients in your network (not required for Home Assistant)"
+  "9143/tcp": "IMAP (SSL) for email programs in your network"
+  "9025/tcp": "SMTP (SSL) for email programs in your network"
 options: {}
 schema: {}

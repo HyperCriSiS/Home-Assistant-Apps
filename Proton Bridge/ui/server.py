@@ -30,9 +30,9 @@ ALLOWED_CLIENTS = {"172.30.32.2", "127.0.0.1"}  # Ingress proxy, container itsel
 IMAP_PORT, SMTP_PORT = 9143, 9025  # forwarded by socat in run.sh
 BRIDGE = ["/usr/local/bin/bridge", "--grpc", "--no-window"]
 SERVER_CONFIG = Path.home() / ".config/protonmail/bridge-v3/grpcServerConfig.json"
-FIRST_START_DONE = Path.home() / ".imap-ssl-default-applied"
 PAGE = Path(__file__).with_name("index.html")
 EMPTY = empty_pb2.Empty()
+LOGIN_TIMEOUT = 600  # seconds the Proton password is kept for an unfinished sign-in
 
 LOGIN_ERRORS = {
     "USERNAME_PASSWORD_ERROR": "Incorrect email address or password.",
@@ -99,6 +99,12 @@ class State:
     def reset_login(self, error=""):
         self.login = {"step": "idle", "username": "", "error": error, "hv_url": ""}
         self.login_password = None
+
+    def expire_login(self, login):
+        """Forget the Proton password of a sign-in that was left unfinished."""
+        with self.lock:
+            if self.login is login and self.login_password is not None:
+                self.reset_login("The sign-in timed out. Start it again.")
 
     def notice(self, text):
         self.notices = (self.notices + [{"time": int(time.time()), "text": text}])[-10:]
@@ -193,7 +199,9 @@ class Bridge:
 
     def start(self, timeout=120):
         SERVER_CONFIG.unlink(missing_ok=True)
-        self.process = subprocess.Popen(BRIDGE)
+        # Only this process needs the Supervisor token.
+        env = {key: value for key, value in os.environ.items() if key != "SUPERVISOR_TOKEN"}
+        self.process = subprocess.Popen(BRIDGE, env=env)
         deadline = time.monotonic() + timeout
         while not SERVER_CONFIG.exists() or not SERVER_CONFIG.stat().st_size:
             if self.stopping.is_set():
@@ -218,11 +226,7 @@ class Bridge:
         self.call("SetIsTelemetryDisabled", wrappers_pb2.BoolValue(value=True))
         self.call("SetIsAutomaticUpdateOn", wrappers_pb2.BoolValue(value=False))
         self.version = self.call("Version").value
-        # Home Assistant's IMAP integration needs implicit SSL; Bridge defaults to STARTTLS.
-        if not FIRST_START_DONE.exists():
-            settings = self.call("MailServerSettings")
-            self.set_security(True, settings.useSSLForSmtp)
-            FIRST_START_DONE.touch()
+        self.require_ssl()
 
     def call(self, method, request=EMPTY, timeout=30):
         return getattr(self.stub, method)(request, metadata=self.metadata, timeout=timeout)
@@ -299,6 +303,9 @@ class Bridge:
             self.state.reset_login()
             self.state.login.update(step="pending", username=username)
             self.state.login_password = password
+            timer = threading.Timer(LOGIN_TIMEOUT, self.state.expire_login, (self.state.login,))
+        timer.daemon = True
+        timer.start()
         self.login_call("Login", bridge_pb2.LoginRequest(username=username, password=encode(password)))
 
     def login_hv(self):
@@ -323,15 +330,22 @@ class Bridge:
             self.state.reset_login()
         self.call("LoginAbort", bridge_pb2.LoginAbortRequest(username=username))
 
-    def set_security(self, imap_ssl, smtp_ssl):
+    def require_ssl(self):
+        """IMAP and SMTP with implicit SSL only, set at every start.
+
+        With STARTTLS, Bridge accepts a login before the client switched to TLS,
+        so a client that skips STARTTLS would send the password in clear text
+        through the network.
+        """
         current = self.call("MailServerSettings")
-        self.call(
-            "SetMailServerSettings",
-            bridge_pb2.ImapSmtpSettings(
-                imapPort=current.imapPort, smtpPort=current.smtpPort,
-                useSSLForImap=imap_ssl, useSSLForSmtp=smtp_ssl,
-            ),
-        )
+        if not (current.useSSLForImap and current.useSSLForSmtp):
+            self.call(
+                "SetMailServerSettings",
+                bridge_pb2.ImapSmtpSettings(
+                    imapPort=current.imapPort, smtpPort=current.smtpPort,
+                    useSSLForImap=True, useSSLForSmtp=True,
+                ),
+            )
 
 
 def required(body, key):
@@ -354,7 +368,6 @@ def routes(bridge):
         (rf"{user}/remove", lambda m, b: bridge.call("RemoveUser", wrappers_pb2.StringValue(value=m[1]))),
         (rf"{user}/split-mode", lambda m, b: bridge.call(
             "SetUserSplitMode", bridge_pb2.UserSplitModeRequest(userID=m[1], active=b.get("active") is True))),
-        (r"/api/settings", lambda m, b: bridge.set_security(b.get("imap_ssl") is True, b.get("smtp_ssl") is True)),
     ]
 
 
@@ -413,7 +426,7 @@ def make_handler(bridge):
                 return
             try:
                 length = int(self.headers.get("Content-Length") or 0)
-                body = json.loads(self.rfile.read(min(length, 65536)) or b"{}")
+                body = json.loads(self.rfile.read(max(0, min(length, 65536))) or b"{}")
                 if not isinstance(body, dict):
                     raise ValueError
             except ValueError:

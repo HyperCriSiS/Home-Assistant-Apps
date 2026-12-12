@@ -2,8 +2,8 @@
 configuration: {}
 network:
   9143/tcp: >-
-    IMAP for mail clients in your network. Home Assistant itself does not need it.
-    Leave blank to disable.
+    IMAP with SSL for email programs in your network. Home Assistant itself does
+    not need it. Leave blank to turn it off.
   9025/tcp: >-
-    SMTP for mail clients in your network. Home Assistant itself does not need it.
-    Leave blank to disable.
+    SMTP with SSL for email programs in your network. Home Assistant itself does
+    not need it. Leave blank to turn it off.
