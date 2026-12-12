@@ -76,6 +76,12 @@ jobs:
     outputs:
       report: ${{ steps.find.outputs.report }}
     steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+
       - name: Collect failed runs and stuck bot PRs
         id: find
         env:
@@ -89,10 +95,21 @@ jobs:
           tree() { gh api "repos/${GITHUB_REPOSITORY}/commits/$1" --jq '.commit.tree.sha'; }
           main_tree="$(tree main)"
           # A release requested by a gate, unless dev already equals main (the
-          # gate may ask again while a release is under way).
+          # gate may ask again while a release is under way). Manual work on dev
+          # is released only after the owner removed hold from the release PR;
+          # release_approval.py decides and labels an unapproved PR hold.
           if [[ -n "${RELEASE_APP}" && "$(tree "dev-${RELEASE_APP}")" != "${main_tree}" ]]; then
-            report+="Release due: ${RELEASE_APP}. Its gates passed (validated, 3 hours on"
-            report+=" dev-${RELEASE_APP}). Prepare the release and merge it to main."$'\n'
+            approval="$(python3 .github/scripts/release_approval.py "${RELEASE_APP}")"
+            case "${approval}" in
+              release)
+                report+="Release due: ${RELEASE_APP}. Its gates passed (validated, 3 hours on"
+                report+=" dev-${RELEASE_APP}). Prepare the release and merge it to main."$'\n' ;;
+              prepare)
+                report+="Release prepare: ${RELEASE_APP}. dev-${RELEASE_APP} holds manual work"
+                report+=" the owner has not approved. Open the release PR with hold, do not merge."$'\n' ;;
+              hold) echo "The ${RELEASE_APP} release PR waits for the owner (hold)" ;;
+              *) echo "Unexpected approval result: ${approval}" >&2; exit 1 ;;
+            esac
           elif [[ -z "${RELEASE_APP}" ]]; then
             # A release left half done: dev differs from main, every unreleased
             # commit is a bot commit (updates and the release preparation) and
@@ -220,16 +237,6 @@ jobs:
             3. Run gh workflow run promote.yml -f app=<app> and wait for it. It
                opens the release PR from dev-<app> (MCPHub: from
                release/mcphub-candidate).
-               Owner approval: when step 1 found unreleased commits that are not
-               bot updates, release preparations or main syncs, the owner releases
-               them, not you. If the release PR did not exist before step 3, add
-               the label hold to it (gh pr edit <number> --add-label hold) and stop
-               without merging; this is not a problem, so do not write the
-               needs-owner file. The owner approves by removing hold. Upstream
-               updates keep landing on dev-<app> meanwhile and wait for the same
-               approval. If hold was removed but dev-<app> gained such commits
-               after its last removal (gh api repos/<repo>/issues/<number>/events:
-               the newest "unlabeled" event for hold), add hold again and stop.
             4. Before merging the release PR, all of these must hold for its exact
                head commit, otherwise do not merge:
                - The App validation passed on the PR head branch. Dispatch it
@@ -246,10 +253,21 @@ jobs:
                  ghcr.io/hypercrisis/{amd64,aarch64}-proton-bridge:<v>.
                - The changelog follows the rules in step 2.
                - The release PR is not labelled hold and is not a draft.
+               - python3 .github/scripts/release_approval.py <app> prints release
+                 right now. It checks the owner's approval of manual work again,
+                 since dev-<app> may have moved while you worked. Anything else:
+                 stop without merging, this is not a problem.
                Then gh pr merge --squash --match-head-commit <sha>.
             5. Afterwards dispatch on main the App validation, sync-dev-bases.yml and
                sync-dev-store.yml, and check that the main validation is green. If it
                fails, open a revert PR and stop as described below.
+
+            For a "Release prepare" line: dev-<app> holds manual work the owner
+            has not approved yet, and the owner releases it, not you. Do steps 1
+            to 3, then add the label hold to the release PR (gh pr edit <number>
+            --add-label hold) and stop without merging. This is not a problem, so
+            do not write the needs-owner file. The owner approves by removing
+            hold; the workflow checks that approval before the next "Release due".
 
             For a failed run or a stuck PR:
             1. Read the failed run logs (gh run view --log-failed) and the stuck PRs
