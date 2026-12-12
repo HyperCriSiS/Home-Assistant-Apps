@@ -33,12 +33,15 @@ configuration:
         name: "Basis-URL für MCP-Clients (optional)"
         description: >-
           Ohne Pfad, z. B. https://mcp.example.com oder http://192.168.1.10:3001.
-          Gilt für „Copy client config“ und die Adressprüfung unter „Remote access“. Mit native OAuth Pflicht: die Adresse, unter der deine MCP-Clients die App erreichen.
+          Gilt für „Copy client config“ und die Adressprüfung unter „Remote access“. Mit native OAuth
+          Pflicht: die Adresse, unter der deine MCP-Clients die App erreichen.
       native_oauth:
         name: "Native OAuth-Anmeldung auf Port 3001"
         description: >-
           MCP-Clients wie ChatGPT melden sich mit einem MCPHub-Benutzer statt mit einem Bearer-Key an.
-          Macht die Anmeldeseite von MCPHub auf Port 3001 erreichbar. Die Basis-URL oben muss die Adresse sein, unter der deine MCP-Clients die App erreichen: im Heimnetz die LAN-Adresse, aus dem Internet die öffentliche https-Adresse. Für den OpenAI-Tunnel nicht nötig.
+          Macht die Anmeldeseite von MCPHub auf Port 3001 erreichbar. Die Basis-URL oben muss die Adresse
+          sein, unter der deine MCP-Clients die App erreichen: im Heimnetz die LAN-Adresse, aus dem Internet
+          die öffentliche https-Adresse. Für den OpenAI-Tunnel nicht nötig.
           Lies vorher die Dokumentation.
   home_assistant:
     name: "Home Assistant MCP (offiziell)"
