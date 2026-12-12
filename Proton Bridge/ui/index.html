@@ -5,23 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Proton Bridge</title>
 <style>
+  /* Golden Times (Designs repository, Modern tokens), shared with Calibre AIO. */
   :root {
-    color-scheme: light dark;
-    --bg: #f4f5f7; --card: #fff; --text: #1c1b22; --muted: #6b6a75; --line: #e3e3e8;
-    --accent: #6d4aff; --accent-text: #fff; --ok: #1f8a4c; --warn: #b35c00; --bad: #c62828;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #16141c; --card: #211f28; --text: #ecebf0; --muted: #a09fab; --line: #34323d;
-            --ok: #4cc283; --warn: #f0a04b; --bad: #ff6b6b; }
+    color-scheme: dark;
+    --bg: #0f1217; --card: #191e25; --hover: #222a34; --field: #11161d; --line: #303842;
+    --control: #5b697a; --text: #f2f5f9; --muted: #b2bfce; --disabled: #7c8795;
+    --gold: #b49a64; --gold-highlight: #dfd0a3; --gold-shade: #78643e;
+    --gold-tint: color-mix(in srgb, var(--gold) 12%, transparent);
+    --ok: #00e676; --warn: #d9b45b; --bad: #ff394d;
+    scrollbar-color: #3a4350 var(--bg);
   }
   * { box-sizing: border-box; }
   body { margin: 0; padding: 24px 16px; background: var(--bg); color: var(--text);
-         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+         font: 15px/1.5 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
+  a { color: var(--gold-highlight); }
+  :focus-visible { outline: 2px solid var(--gold-highlight); outline-offset: 3px; }
   main { max-width: 760px; margin: 0 auto; display: grid; gap: 16px; }
   header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   h1 { font-size: 22px; margin: 0; }
   h2 { font-size: 17px; margin: 0 0 12px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; }
   .muted { color: var(--muted); }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   .account + .account { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 14px; }
@@ -32,29 +35,36 @@
   .notice:last-child { border-bottom: 0; }
   button, input { font: inherit; }
   a.button { text-decoration: none; display: inline-block; }
-  button, a.button { border: 1px solid var(--line); background: transparent; color: var(--text); border-radius: 8px;
-           padding: 6px 12px; cursor: pointer; }
-  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
-  button.danger { color: var(--bad); }
-  button:disabled { opacity: .5; cursor: default; }
+  button, a.button { border: 1px solid var(--control); background: linear-gradient(#20262e, #191e25);
+           color: var(--text); border-radius: 6px; padding: 7px 14px; font-weight: 500; cursor: pointer;
+           transition: background 120ms, border-color 120ms; }
+  button:hover:not(:disabled), a.button:hover { background: var(--hover); border-color: #8793a1; }
+  button.primary { color: #17130b; border-color: var(--gold); font-weight: 600;
+                   background: linear-gradient(145deg, var(--gold-highlight), var(--gold) 85%); }
+  button.primary:hover:not(:disabled) { background: var(--gold-highlight); border-color: var(--gold-highlight); }
+  button.danger { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 55%, var(--line)); background: var(--field); }
+  button.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--bad) 12%, transparent); border-color: var(--bad); }
+  button:disabled { color: var(--disabled); background: #222830; border-color: #3a424d; cursor: not-allowed; }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; }
   form { display: grid; gap: 10px; max-width: 420px; }
   label { display: grid; gap: 4px; font-size: 14px; }
-  input { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); }
-  progress { width: 100%; height: 6px; accent-color: var(--accent); }
+  input { padding: 9px 12px; border: 1px solid var(--control); border-radius: 6px; background: var(--field); color: var(--text); }
+  input:hover { border-color: #83909e; }
+  input:focus-visible { border-color: var(--gold); outline-offset: 2px; }
+  progress { width: 100%; height: 6px; accent-color: var(--gold); }
   table { border-collapse: collapse; width: 100%; margin-top: 8px; }
   td { padding: 4px 0; vertical-align: top; }
   td:first-child { color: var(--muted); width: 38%; padding-right: 12px; }
   code { font: 14px ui-monospace, "SFMono-Regular", Consolas, monospace; word-break: break-all; }
-  .segmented { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-  .segmented button { border: 0; border-radius: 0; }
-  .segmented button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
+  .segmented { display: inline-flex; border: 1px solid var(--control); border-radius: 6px; overflow: hidden; }
+  .segmented button { border: 0; border-radius: 0; background: var(--field); }
+  .segmented button[aria-pressed="true"] { background: var(--gold-tint); color: var(--gold-highlight); }
   th { text-align: left; font-weight: 600; font-size: 13px; color: var(--muted); padding: 0 12px 4px 0; }
   h3 { font-size: 15px; margin: 16px 0 0; }
   h3:first-of-type { margin-top: 0; }
   .secret { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-  button.icon { padding: 4px; line-height: 0; border-color: transparent; color: var(--muted); }
-  button.icon:hover { color: var(--text); border-color: var(--line); }
+  button.icon { padding: 5px; line-height: 0; border-color: transparent; background: transparent; color: var(--muted); }
+  button.icon:hover:not(:disabled) { color: var(--gold-highlight); border-color: var(--line); background: var(--hover); }
   button.icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2;
                     stroke-linecap: round; stroke-linejoin: round; }
   button.icon .on, button.icon[aria-pressed="true"] .off, button.icon.done .off { display: none; }

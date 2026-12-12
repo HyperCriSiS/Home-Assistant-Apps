@@ -3,7 +3,7 @@ name: "Proton Bridge (Dev)"
 description: >-
   Proton Mail Bridge 3.27.2 - IMAP and SMTP access to Proton Mail for Home
   Assistant and local mail clients
-version: "v2026.12.12-dev.344"
+version: "v2026.12.12-dev.345"
 slug: proton_bridge
 url: "https://github.com/HyperCriSiS/Home-Assistant-Apps/tree/dev-proton-bridge/Proton%20Bridge"
 # Prebuilt on GitHub Actions; the Supervisor pulls instead of building locally.
