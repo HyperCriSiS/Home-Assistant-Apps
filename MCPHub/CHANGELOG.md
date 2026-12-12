@@ -1,5 +1,11 @@
 # Changelog
 
+## v2026.12.12-2
+
+### Fixed
+
+- **Check external address** no longer reports "Answers, but not MCPHub" behind Cloudflare: the check now sends its own User-Agent, because Cloudflare blocks Python's default one with HTTP 403 (error 1010).
+
 ## v2026.12.12-1
 
 ### Added
