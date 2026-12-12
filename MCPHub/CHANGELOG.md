@@ -2,6 +2,10 @@
 
 ## v2026.12.11
 
+### Added
+
+- New option `native_oauth` (off by default): MCP clients that support OAuth 2.0, such as ChatGPT, can sign in with an MCPHub user through the gateway on port 3001 instead of using a bearer key. It makes MCPHub's sign-in page reachable on that port, so read the security notes in the documentation before enabling it. Requires `external_url`.
+
 ### Changed
 
 - Updated bundled OpenAI tunnel-client v0.0.22 to v0.0.23.

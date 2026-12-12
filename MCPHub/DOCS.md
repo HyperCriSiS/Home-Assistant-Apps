@@ -305,6 +305,64 @@ Optional. The address your MCP clients use, without a path, for example
   Only a `401` that carries the gateway's `X-MCPHub-Gateway` marker counts as
   reachable, which proves the full path through Cloudflare or Funnel.
 
+### `native_oauth`
+
+Default `false`. When enabled, MCP clients that support OAuth 2.0 (for example
+ChatGPT) can connect to `<external_url>/mcp/...` without a bearer key: the
+client registers itself, you sign in with an MCPHub user and approve the
+access, and MCPHub issues the tokens. Bearer keys keep working.
+
+With the option off, the gateway on port `3001` serves exactly what it served
+before. With it on, it additionally serves only these paths; the dashboard, the
+management API and everything else still return 404:
+
+| Path | Purpose |
+| --- | --- |
+| `/.well-known/oauth-authorization-server` | Authorization server metadata |
+| `/.well-known/oauth-protected-resource`, `/.well-known/oauth-protected-resource/mcp[/...]` | Protected resource metadata for every MCP route the gateway serves |
+| `/oauth/register`, `/oauth/authorize`, `/oauth/token`, `/oauth/userinfo` | Client registration, sign-in approval, tokens |
+| `/login`, `/assets/<file>`, `/public-config` | MCPHub's sign-in page |
+| `/api/auth/login`, `/api/auth/user` | Sign-in with user name and password |
+
+Requirements:
+
+- Set `external_url` to the public `https://` address of the gateway. MCPHub
+  builds the issuer and all endpoint URLs in its OAuth metadata from it, and
+  tokens are bound to `<external_url>/mcp/...`. Without it MCPHub falls back to
+  the host name of each request and `http://`, which remote clients reject.
+  The App log shows a warning in that case.
+- The OAuth server and dynamic client registration are enabled in MCPHub's
+  settings. Both are MCPHub defaults, but MCPHub 1.3.10 refuses client
+  registration (HTTP 403) until its settings were saved once: open the
+  settings in MCPHub, check the OAuth server section and save it.
+
+Security notes:
+
+- **MCPHub's sign-in page becomes reachable by everyone who can reach port
+  `3001`**, including through Cloudflare or Tailscale Funnel. Use long, unique
+  passwords for every MCPHub user. This includes the built-in `admin` user:
+  MCPHub generates its password on the first start and prints it once to the
+  App log. Change it under **Users** before enabling this option.
+- Create **one non-admin MCPHub user per connected service** and sign in with
+  that user when the service asks for access. Administrators see every server
+  and group, so do not approve a client with an admin user.
+- Give **every group a visibility** (private, selected users or public). A
+  group without a visibility setting, as created by older MCPHub versions, is
+  open to every signed-in user.
+- Sign-in attempts are limited to one per second per client address (burst of
+  five) by the gateway, in addition to MCPHub's own limit of 20 attempts in 15
+  minutes. Both count the address that connects to port `3001`. Behind the
+  Cloudflared or Tailscale App that is the App's address, so all remote
+  visitors share one limit. Forwarded client addresses are not trusted because
+  any LAN client could forge them.
+- MCPHub's sign-in page passes its session token in the address of the
+  `/oauth/authorize` request. The gateway therefore does not write requests to
+  the paths above to the App log and logs its 404 answers without query string
+  and referrer. A tunnel provider in front of the gateway may still record
+  that address.
+- Passkey and social sign-in and self-registration are not available through
+  the gateway.
+
 ### Cloudflare
 
 With the Cloudflared App's **local tunnel** (it manages `external_hostname`),
@@ -397,6 +455,8 @@ paths:
   scoped to the configured MCP route whenever possible.
 - LAN, Cloudflare and Tailscale clients use MCPHub bearer keys you create under
   **Keys**; MCPHub can limit each key to specific servers or groups.
+- With `native_oauth` enabled, the same clients can instead sign in with an
+  MCPHub user through OAuth 2.0 and get that user's access.
 
 Home Assistant Ingress does not reuse any of these credentials. When upgrading from
 an older version, the App removes the system keys of the former built-in Cloudflare
@@ -543,7 +603,8 @@ for those routes.
 
 The MCP gateway serves only `/mcp`, `/mcp/<group-or-server>` and
 `/mcp/$smart[/<group>]`. Every other path, including the MCPHub interface,
-returns 404.
+returns 404. OAuth clients additionally need the paths listed under
+[`native_oauth`](https://github.com/HyperCriSiS/Home-Assistant-Apps/blob/main/MCPHub/DOCS.md#native_oauth).
 
 ### A server fails to start
 

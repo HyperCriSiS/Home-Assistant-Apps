@@ -165,9 +165,14 @@ no_key_code="$(curl --silent --output /dev/null --write-out '%{http_code}'   --m
 }
 
 # The LAN gateway must not serve the web interface, login or management API,
-# including raw dot-segment paths that normalize to an MCP route.
+# including raw dot-segment paths that normalize to an MCP route. Without the
+# native_oauth option this covers MCPHub's OAuth endpoints and sign-in page.
 for path in / /login /api/servers /api/better-auth/user /api/settings \
     /_mcphub_tunnels/ /_mcphub_tunnels/api/status /sse /messages \
+    /.well-known/oauth-authorization-server /.well-known/oauth-protected-resource \
+    /.well-known/oauth-protected-resource/mcp /oauth/register /oauth/authorize \
+    /oauth/token /oauth/userinfo /public-config /api/auth/login /api/auth/user \
+    /assets/index.js \
     /api/../mcp /mcp/../api/servers /mcp/%2e%2e/api/servers; do
   lan_code="$(curl --silent --path-as-is --output /dev/null --write-out '%{http_code}' \
     --max-time 5 "http://127.0.0.1:${lan_port}${path}")"
@@ -501,8 +506,151 @@ result = json.loads(sys.argv[1])
 assert result["result"] == "reachable", result
 PYCHECK
 
+# Native OAuth is opt-in. Only then the gateway also serves MCPHub's OAuth
+# endpoints and its sign-in page; the dashboard and the management API stay
+# Ingress-only and the gateway still never forwards an Ingress identity.
+docker rm -f "${CONTAINER}" >/dev/null
+docker run --rm --volume "${VOLUME}:/data" alpine:3.22 sh -c 'cat > /data/options.json <<EOF
+{"tunnel_enabled":false,"remote_access":{"external_url":"https://mcp.example.com","native_oauth":true}}
+EOF'
+start_addon
+wait_ready
+oauth_binding="$(docker port "${CONTAINER}" 3001/tcp)"
+oauth_url="http://127.0.0.1:${oauth_binding##*:}"
+curl --fail --silent --output /dev/null --max-time 2 \
+  --retry 25 --retry-delay 1 --retry-all-errors "${oauth_url}/health"
+# MCPHub 1.3.10 refuses dynamic client registration until its settings were
+# saved once, which is what an administrator does in the dashboard.
+ingress_curl --fail --silent --show-error --output /dev/null \
+  --retry 30 --retry-delay 1 --retry-connrefused \
+  --request PUT --header 'Content-Type: application/json' \
+  --data '{"oauthServer":{"dynamicRegistration":{"enabled":true}}}' \
+  "http://${CONTAINER}:8099/api/system-config"
+proxy_secret="$(docker exec "${CONTAINER}" cat /data/secrets/mcphub_ha_ingress_proxy_secret)"
+# The forged-identity check below is only meaningful while MCPHub itself
+# accepts this secret on the path the gateway serves.
+docker exec "${CONTAINER}" curl --fail --silent --max-time 3 \
+  --header "X-MCPHub-HA-Proxy-Secret: ${proxy_secret}" \
+  http://127.0.0.1:3000/api/auth/user >/dev/null || {
+  echo "MCPHub no longer accepts the Ingress identity on /api/auth/user" >&2
+  exit 1
+}
+python3 - "${oauth_url}" "${proxy_secret}" <<'PYOAUTH'
+import json
+import re
+import sys
+import urllib.error
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+
+base, proxy_secret = sys.argv[1:3]
+public = "https://mcp.example.com"
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+opener = urllib.request.build_opener(NoRedirect)
+
+
+def call(path, data=None, headers=None):
+    request = urllib.request.Request(
+        base + path,
+        data=None if data is None else json.dumps(data).encode(),
+        headers={"Content-Type": "application/json", **(headers or {})},
+    )
+    try:
+        with opener.open(request, timeout=15) as response:
+            return response.status, response.headers, response.read().decode(errors="replace")
+    except urllib.error.HTTPError as error:
+        return error.code, error.headers, error.read().decode()
+
+
+status, _, body = call("/.well-known/oauth-authorization-server")
+metadata = json.loads(body)
+assert status == 200 and metadata["issuer"] == public, (status, metadata)
+for key, path in (("authorization", "authorize"), ("token", "token"),
+                  ("userinfo", "userinfo"), ("registration", "register")):
+    assert metadata[f"{key}_endpoint"] == f"{public}/oauth/{path}", metadata
+
+for route in ("", "/mcp", "/mcp/home", "/mcp/$smart/home"):
+    status, _, body = call("/.well-known/oauth-protected-resource" + route)
+    resource = json.loads(body)
+    assert status == 200 and resource["resource"] == public + route, (route, status, body)
+    assert resource["authorization_servers"] == [public], resource
+
+status, headers, _ = call("/mcp", data={})
+assert status == 401, status
+assert (f'resource_metadata="{public}/.well-known/oauth-protected-resource/mcp"'
+        in headers["WWW-Authenticate"]), headers["WWW-Authenticate"]
+
+status, _, body = call("/oauth/register", data={
+    "client_name": "ci-client",
+    "redirect_uris": ["https://client.example.com/callback"],
+    "grant_types": ["authorization_code", "refresh_token"],
+    "response_types": ["code"],
+    "token_endpoint_auth_method": "none",
+})
+assert status == 201, (status, body)
+authorize = (
+    "/oauth/authorize?response_type=code&client_id=" + json.loads(body)["client_id"]
+    + "&redirect_uri=https%3A%2F%2Fclient.example.com%2Fcallback"
+    + "&code_challenge=9QiHdXCR7zQK8qe7ufD6o7_JT-588dSxoUNkJs48EjY"
+    + "&code_challenge_method=S256&scope=read&resource=https%3A%2F%2Fmcp.example.com%2Fmcp"
+)
+status, headers, _ = call(authorize)
+assert status == 302 and headers["Location"].startswith("/login?returnUrl="), (
+    status, headers["Location"])
+# A token that is not a valid session must not skip the sign-in either. The
+# marker must never reach the App log (checked after this script).
+status, headers, _ = call(authorize + "&token=ci-log-marker")
+assert status == 302 and headers["Location"].startswith("/login?returnUrl="), status
+
+status, _, page = call("/login")
+assert status == 200 and '<div id="root">' in page, status
+for asset in re.findall(r'"\./(assets/[^"]+)"', page):
+    assert call("/" + asset)[0] == 200, asset
+assert call("/public-config")[0] == 200
+assert call("/oauth/userinfo")[0] == 401
+
+login = {"username": "admin", "password": "not-the-password"}
+assert call("/api/auth/login", data=login)[0] == 401
+# Login rate limit of MCPHub's Nginx guide: 1 request per second, burst of 5.
+with ThreadPoolExecutor(12) as pool:
+    codes = sorted(pool.map(lambda _: call("/api/auth/login", data=login)[0], range(12)))
+assert set(codes) == {401, 503} and codes.count(401) <= 6, codes
+
+# The real Ingress secret from a gateway client must be worth nothing.
+forged = {
+    "X-MCPHub-HA-Proxy-Secret": proxy_secret,
+    "X-Remote-User-Id": "injected",
+    "X-Remote-User-Name": "injected-admin",
+}
+assert call("/api/auth/user", headers=forged)[0] == 401
+assert call("/api/auth/user")[0] == 401
+
+referer = {"Referer": base + authorize + "&token=ci-log-marker"}
+for path in ("/", "/config", "/users", "/settings", "/mcphub-ha-nav.js",
+             "/api/settings", "/api/users", "/api/servers", "/api/groups",
+             "/api/system-config", "/api/better-auth/user", "/api/auth/register",
+             "/api/auth/change-password", "/api/logs/stream?token=ci-log-marker",
+             "/oauth/clients", "/oauth/callback", "/oauth/register/ci-client",
+             "/.well-known/mcp-marketplace",
+             "/.well-known/oauth-protected-resource/api/users",
+             "/assets/", "/_mcphub_tunnels/"):
+    status = call(path, headers={**forged, **referer})[0]
+    assert status == 404, (path, status)
+PYOAUTH
+
 logs="$(docker logs "${CONTAINER}" 2>&1 || true)"
 printf '%s\n' "${logs}"
+
+if grep -q 'ci-log-marker' <<<"${logs}"; then
+  echo "A token from a sign-in request was written to the App log" >&2
+  exit 1
+fi
 
 if grep -Eiq 'uncaught exception|unhandled rejection|FATAL|migration failed|SQLITE_CORRUPT' <<<"${logs}"; then
   echo "Critical error pattern found in MCPHub logs" >&2
