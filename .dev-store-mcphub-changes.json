@@ -1,5 +1,17 @@
 [
   {
+    "revision": 337,
+    "version": "v2026.12.12-dev.337",
+    "source_sha": "7179d96932025a9d02285a28cd32c9ac852a22d1",
+    "baseline": false,
+    "commits": [
+      {
+        "sha": "7179d96932025a9d02285a28cd32c9ac852a22d1",
+        "subject": "feat(mcphub): add opt-in native OAuth on the MCP gateway (#307)"
+      }
+    ]
+  },
+  {
     "revision": 336,
     "version": "v2026.12.11-dev.336",
     "source_sha": "0cd3bf01053425748040012d24af5402947e29bb",

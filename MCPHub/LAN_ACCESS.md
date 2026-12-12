@@ -11,7 +11,7 @@ Statt `/mcp` sind auch `/mcp/<gruppe>`, `/mcp/<server>` und `/mcp/$smart` mögli
 
 ## Was Port 3001 kann und was nicht
 
-Port 3001 ist ein **reiner MCP-Eingang**. Er leitet nur die MCP-Endpunkte weiter, und MCPHub prüft dabei den Bearer-Key. Die MCPHub-Weboberfläche, der Login, die Verwaltungs-API und die Tunnelseite sind dort **nicht** erreichbar (Antwort 404).
+Port 3001 ist ein **reiner MCP-Eingang**. Er leitet nur die MCP-Endpunkte weiter, und MCPHub prüft dabei den Bearer-Key. Die MCPHub-Weboberfläche, der Login, die Verwaltungs-API und die Tunnelseite sind dort **nicht** erreichbar (Antwort 404). Einzige Ausnahme: Mit der Option `native_oauth` (standardmäßig aus) kommen die OAuth-Endpunkte und die Anmeldeseite von MCPHub hinzu.
 
 Die Weboberfläche öffnest du ausschließlich über die Home-Assistant-Seitenleiste (Ingress), angemeldet mit deinem Home-Assistant-Konto. Die gleiche Einschränkung gilt für andere Apps im internen Home-Assistant-Netzwerk.
 

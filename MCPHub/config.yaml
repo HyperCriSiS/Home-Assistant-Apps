@@ -1,6 +1,6 @@
 ---
 name: "MCPHub (Dev)"
-version: "v2026.12.11-dev.336"
+version: "v2026.12.12-dev.337"
 image: "ghcr.io/hypercrisis/mcphub"
 slug: mcphub
 description: >-
@@ -50,6 +50,7 @@ options:
     tunnel_mcp_path: "/mcp"
   remote_access:
     external_url: ""
+    native_oauth: false
   home_assistant:
     home_assistant_mcp_enabled: false
     home_assistant_mcp_server_name: "HomeAssistant MCP (official)"
@@ -76,6 +77,7 @@ schema:
     tunnel_mcp_path: str
   remote_access:
     external_url: str?
+    native_oauth: bool?
   home_assistant:
     home_assistant_mcp_enabled: bool
     home_assistant_mcp_server_name: str

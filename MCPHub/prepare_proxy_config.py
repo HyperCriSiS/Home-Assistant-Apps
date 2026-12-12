@@ -24,6 +24,11 @@ SYSTEM_CA_FILE = Path("/etc/ssl/certs/ca-certificates.crt")
 CUSTOM_CA_ROOT = Path("/ssl")
 # Only allow PEM files within the read-only Home Assistant SSL share.
 CUSTOM_CA_PATTERN = re.compile(r"^/ssl/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*\.pem$")
+# Template lines that exist only for the native_oauth option.
+NATIVE_OAUTH_MARKER = re.compile(r"^[ \t]*# __NATIVE_OAUTH_(?:BEGIN|END)__\n", re.M)
+NATIVE_OAUTH_SECTION = re.compile(
+    r"^[ \t]*# __NATIVE_OAUTH_BEGIN__\n.*?^[ \t]*# __NATIVE_OAUTH_END__\n", re.M | re.S
+)
 
 
 def flatten_grouped_options(data: dict) -> dict:
@@ -96,6 +101,12 @@ def trusted_home_assistant_ca_file(configured: str) -> Path:
     except (OSError, ValueError, ssl.SSLError) as err:
         raise ValueError("home_assistant_mcp_ca_file is invalid or unreadable") from err
     return ca_file
+
+
+def apply_native_oauth(template: str, enabled: bool) -> str:
+    """Keep the OAuth and login routes of the MCP gateway only when enabled."""
+    pattern = NATIVE_OAUTH_MARKER if enabled else NATIVE_OAUTH_SECTION
+    return pattern.sub("", template)
 
 
 def unavailable_home_assistant_mcp_block() -> str:
@@ -199,7 +210,17 @@ def home_assistant_mcp_server_block(options: dict) -> str:
 
 def main() -> None:
     options = load_options()
-    template = TEMPLATE_FILE.read_text(encoding="utf-8")
+    native_oauth = bool(options.get("native_oauth", False))
+    template = apply_native_oauth(
+        TEMPLATE_FILE.read_text(encoding="utf-8"), native_oauth
+    )
+    if native_oauth and not str(options.get("external_url") or "").strip():
+        print(
+            "[WARN] native_oauth is enabled without external_url; unless a base "
+            "URL is set in MCPHub, OAuth clients receive http:// URLs built from "
+            "the request host",
+            file=sys.stderr,
+        )
 
     ha_ingress_proxy_secret = read_secret(HA_INGRESS_PROXY_SECRET_FILE)
     try:
