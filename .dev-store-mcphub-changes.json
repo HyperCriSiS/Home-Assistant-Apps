@@ -1,5 +1,17 @@
 [
   {
+    "revision": 348,
+    "version": "v2026.12.12-2-dev.348",
+    "source_sha": "e33774ac13019bee176f0de2b8f87bba4d68712b",
+    "baseline": false,
+    "commits": [
+      {
+        "sha": "e33774ac13019bee176f0de2b8f87bba4d68712b",
+        "subject": "fix(mcphub): send a User-Agent with the external address check (#317)"
+      }
+    ]
+  },
+  {
     "revision": 347,
     "version": "v2026.12.12-1-dev.347",
     "source_sha": "2f73d6c1ee1d1491e8d2ba0dbff3286cdf8500eb",
