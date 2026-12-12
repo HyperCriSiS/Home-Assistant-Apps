@@ -42,24 +42,24 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual(set(CONFIG["backup_exclude"]), {
             "home/.cache/*",
             "home/.config/autostart/*",
+            "home/.config/protonmail/bridge-v3/imap-sync/*",
             "home/.config/protonmail/bridge-v3/grpc*ServerConfig.json",
             "home/.gnupg/S.*",
+            "home/.local/share/protonmail/bridge-v3/gluon/*",
             "home/.local/share/protonmail/bridge-v3/logs/*",
             "home/.local/share/protonmail/bridge-v3/updates/*",
         })
-        self.assertEqual(CONFIG["map"], [{"type": "share", "read_only": False}])
-        run = read("run.sh")
-        self.assertIn('store="/share/proton_bridge/$(hostname)"', run)
-        self.assertIn('link_to_share "${HOME}/.local/share/protonmail/bridge-v3/gluon" gluon', run)
-        self.assertIn('link_to_share "${HOME}/.config/protonmail/bridge-v3/imap-sync" imap-sync', run)
+        # The message store stays private in /data; no other App may reach it.
+        self.assertNotIn("map", CONFIG)
+        self.assertNotIn("/share/proton_bridge", read("run.sh"))
         self.assertIs(CONFIG["ingress"], True)
         self.assertEqual(CONFIG["ingress_port"], 8099)
         self.assertIs(CONFIG["panel_admin"], True)
         self.assertIs(CONFIG["hassio_api"], True)
         self.assertNotIn("hassio_role", CONFIG)
 
-    def test_mail_ports_are_closed_on_the_host_by_default(self):
-        self.assertEqual(CONFIG["ports"], {"9143/tcp": None, "9025/tcp": None})
+    def test_mail_ports_are_open_on_the_host_by_default(self):
+        self.assertEqual(CONFIG["ports"], {"9143/tcp": 9143, "9025/tcp": 9025})
         self.assertEqual(set(CONFIG["ports_description"]), set(CONFIG["ports"]))
         run = read("run.sh")
         self.assertIn("TCP-LISTEN:9143,fork,reuseaddr TCP:127.0.0.1:1143", run)
