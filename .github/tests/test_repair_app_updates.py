@@ -39,6 +39,19 @@ class RepairWorkflowTests(unittest.TestCase):
                        "validate-mcphub.yml"):
             self.assertIn(needed, self.text)
 
+    def test_manual_work_waits_for_the_owner(self):
+        # The workflow, not the agent, decides whether a release may be merged.
+        find = self.workflow["jobs"]["find"]["steps"][-1]["run"]
+        self.assertIn('approval="$(python3 .github/scripts/release_approval.py "${RELEASE_APP}")"', find)
+        self.assertRegex(find, r'release\)\s+report\+="Release due:')
+        self.assertRegex(find, r'prepare\)\s+report\+="Release prepare:')
+        self.assertIn("hold) echo", find)
+        self.assertIn("exit 1 ;;", find)
+        for needed in ("--add-label hold", "The owner approves by removing",
+                       "python3 .github/scripts/release_approval.py <app> prints release",
+                       "never remove hold from a release PR to main"):
+            self.assertIn(needed, self.text)
+
     def test_listed_workflows_exist(self):
         names = {yaml.safe_load(path.read_text())["name"] for path in WORKFLOWS.glob("*.yml")}
         self.assertLessEqual(set(self.workflow[True]["workflow_run"]["workflows"]), names)
