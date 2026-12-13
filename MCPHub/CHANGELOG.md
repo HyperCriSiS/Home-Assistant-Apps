@@ -4,15 +4,8 @@
 
 ### Changed
 
-- Updated MCPHub from 1.3.12 to 1.3.13.
-
-## v2026.12.12-3
-
-### Changed
-
 - Updated MCPHub from 1.3.11 to 1.3.12.
-
-## v2026.12.12-2
+- Updated MCPHub from 1.3.12 to 1.3.13.
 
 ### Fixed
 
