@@ -218,10 +218,12 @@ jobs:
                and matches the App docs and changelog. Fix what is wrong or
                missing. Release it only when every problem is fixed; otherwise
                stop as described below.
-               For a major upstream version, also read its release notes for
-               breaking changes, removed options and data migrations, and confirm
-               the App still starts, keeps its data and its features work. Fix
-               what breaks. Release it only when every problem is fixed;
+               For every upstream version in the release, also read its release
+               notes for breaking changes, removed options, data migrations, new
+               HTTP endpoints and new storage paths. Confirm the App still starts,
+               keeps its data and its features work, that new data lands under
+               /data, and that the App's proxy rules still expose only what they
+               should. Fix what breaks. Release it only when every problem is fixed;
                otherwise stop as described below.
             2. Calibre AIO, Trilium and Proton Bridge: tidy <App>/CHANGELOG.md on a short-lived
                branch with a PR against dev-<app>: one section for the new version,
