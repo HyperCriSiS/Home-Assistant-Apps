@@ -1,5 +1,11 @@
 # Changelog
 
+## v2026.12.13
+
+### Changed
+
+- Updated MCPHub from 1.3.12 to 1.3.13.
+
 ## v2026.12.12-3
 
 ### Changed
