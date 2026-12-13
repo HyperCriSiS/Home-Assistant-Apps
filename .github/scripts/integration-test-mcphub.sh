@@ -147,7 +147,7 @@ if curl --silent --output /dev/null --max-time 5 "http://127.0.0.1:${full_bindin
   echo "Full access port 3002 answers although it is not enabled" >&2
   exit 1
 fi
-if docker run --rm --network "${NETWORK}" --ip 172.30.32.5 "${INGRESS_IMAGE}" \
+if docker run --rm --network "${NETWORK}" "${INGRESS_IMAGE}" \
   --silent --output /dev/null --max-time 2 "http://${CONTAINER}:3002/health"; then
   echo "Full access port 3002 is reachable from another container although it is not enabled" >&2
   exit 1
