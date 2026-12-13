@@ -39,6 +39,11 @@ class RepairWorkflowTests(unittest.TestCase):
                        "validate-mcphub.yml"):
             self.assertIn(needed, self.text)
 
+    def test_release_notes_are_read_for_every_upstream_version(self):
+        self.assertIn("For every upstream version in the release, also read its release", self.text)
+        self.assertIn("new storage paths", self.text)
+        self.assertNotIn("For a major upstream version", self.text)
+
     def test_manual_work_waits_for_the_owner(self):
         # The workflow, not the agent, decides whether a release may be merged.
         find = self.workflow["jobs"]["find"]["steps"][-1]["run"]
