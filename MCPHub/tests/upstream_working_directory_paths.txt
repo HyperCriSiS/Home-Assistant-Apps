@@ -10,8 +10,7 @@
 ./services/hostedSkillCatalog.js:const storePath = () => resolve(process.cwd(), 'data', 'skills');
 ./services/mcpService.js:cwd: stagingCwd ?? process.cwd(),
 ./services/registry.js:const overridePath = join(process.cwd(), serviceDir, overrideFileName + fileExt);
-./utils/i18n.js:const localesDir = path.join(process.cwd(), 'locales');
-./utils/i18n.js:loadPath: path.join(process.cwd(), 'locales', '{{lng}}.json'),
+./utils/i18n.js:const localesDir = path.join(findPackageRoot() ?? process.cwd(), 'locales');
 ./utils/path.js:// Prioritize process.cwd() as the first location to check
 ./utils/path.js:// Project root directory - use process.cwd() as a simpler alternative
 ./utils/path.js:const defaultPath = path.resolve(process.cwd(), filename);
