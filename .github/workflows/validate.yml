@@ -10,7 +10,7 @@ on:
       - ".github/scripts/test_websocket.py"
       - ".github/scripts/validate_metadata.py"
       - ".github/scripts/update_trilium.py"
-      - ".github/tests/e2e/**"
+      - "tests/trilium-e2e/**"
       - ".github/workflows/validate.yml"
       - ".github/workflows/update-trilium.yml"
       - ".github/workflows/haos-integration.yml"
@@ -26,7 +26,7 @@ on:
       - ".github/scripts/test_websocket.py"
       - ".github/scripts/validate_metadata.py"
       - ".github/scripts/update_trilium.py"
-      - ".github/tests/e2e/**"
+      - "tests/trilium-e2e/**"
       - ".github/workflows/validate.yml"
       - ".github/workflows/update-trilium.yml"
       - ".github/workflows/haos-integration.yml"
@@ -173,7 +173,7 @@ jobs:
             "TriliumNext Notes"
 
       - name: Install browser test dependencies
-        working-directory: .github/tests/e2e
+        working-directory: tests/trilium-e2e
         run: |
           npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium
