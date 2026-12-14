@@ -125,10 +125,14 @@ class NginxTest(unittest.TestCase):
     def test_supervisor_identity_forwarded_and_marker_overwritten(self):
         status, body = self.request('172.30.32.2', {
             'X-CWA-Ingress': 'forged', 'X-Remote-User-Id': 'b' * 32,
+            'X-CWA-Internal-Token': 'guessed', 'x-cwa-internal-token': 'lower',
+            'X_CWA_Internal_Token': 'underscore',
             'X-Remote-User-Groups': 'system-users,system-admin', 'X-Forwarded-Proto': 'https'})
         self.assertEqual(status, 200)
         headers = json.loads(body)
         self.assertEqual(headers['X-CWA-Ingress'], '1')
+        self.assertFalse([name for name in headers
+                          if name.lower().replace('_', '-') == 'x-cwa-internal-token'])
         self.assertEqual(headers['X-Forwarded-Proto'], 'https')
         self.assertEqual(headers['X-Remote-User-Id'], 'b' * 32)
         self.assertEqual(headers['X-Remote-User-Groups'], 'system-users,system-admin')
