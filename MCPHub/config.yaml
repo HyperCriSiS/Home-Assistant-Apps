@@ -1,6 +1,6 @@
 ---
 name: "MCPHub"
-version: "v2026.12.13"
+version: "v2026.12.13-1"
 image: "ghcr.io/hypercrisis/mcphub"
 slug: mcphub
 description: >-
@@ -32,12 +32,19 @@ backup_exclude:
 # MCP gateway (only /mcp endpoints with a bearer key) on host port 3001, used
 # by LAN clients and by the Cloudflared and Tailscale Apps for remote access.
 # Leave the host port blank to disable it or choose another free port.
+# Full access (web interface and API with MCPHub's own sign-in) on host port
+# 3002 is disabled by default; its server exists only while the port is mapped.
 ports:
   3001/tcp: 3001
+  3002/tcp: null
 ports_description:
   3001/tcp: >-
     LAN MCP access (only /mcp with an MCPHub bearer key, no web interface):
     default port 3001. Choose another free port if needed. Leave blank to disable.
+  3002/tcp: >-
+    Full MCPHub web interface and API with MCPHub's own sign-in. Disabled by
+    default; enter a port such as 3002 to enable. LAN only unless you forward
+    it. The built-in admin account keeps the password generated on first start.
 map:
   - type: ssl
     read_only: true
@@ -49,7 +56,7 @@ options:
     tunnel_mcp_path: "/mcp"
   remote_access:
     external_url: ""
-    native_oauth: false
+    gateway_access: mcp_only
   home_assistant:
     home_assistant_mcp_enabled: false
     home_assistant_mcp_server_name: "HomeAssistant MCP (official)"
@@ -76,7 +83,7 @@ schema:
     tunnel_mcp_path: str
   remote_access:
     external_url: str?
-    native_oauth: bool?
+    gateway_access: "list(mcp_only|client_sign_in)?"
   home_assistant:
     home_assistant_mcp_enabled: bool
     home_assistant_mcp_server_name: str

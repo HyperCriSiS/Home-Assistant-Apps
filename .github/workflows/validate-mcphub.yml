@@ -162,13 +162,15 @@ jobs:
           assert home_assistant["home_assistant_mcp_url"] == "http://homeassistant:8123/api/mcp"
           assert config["options"]["openai"]["tunnel_enabled"] is False
           assert config["options"]["remote_access"] == {
-              "external_url": "", "native_oauth": False,
+              "external_url": "", "gateway_access": "mcp_only",
           }
           assert config["schema"]["remote_access"] == {
-              "external_url": "str?", "native_oauth": "bool?",
+              "external_url": "str?",
+              "gateway_access": "list(mcp_only|client_sign_in)?",
           }
           # Cloudflare and Tailscale run in their own Apps against port 3001.
-          assert config["ports"] == {"3001/tcp": 3001}
+          # Port 3002 (full access) is disabled until the user maps it.
+          assert config["ports"] == {"3001/tcp": 3001, "3002/tcp": None}
           assert config["hassio_api"] is True
           assert "hassio_role" not in config
           assert list(config["options"]["logging"])[-1] == "tunnel_log_level"

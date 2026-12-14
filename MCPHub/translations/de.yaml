@@ -33,15 +33,21 @@ configuration:
         name: "Basis-URL für MCP-Clients (optional)"
         description: >-
           Ohne Pfad, z. B. https://mcp.example.com oder http://192.168.1.10:3001.
-          Gilt für „Copy client config“ und die Adressprüfung unter „Remote access“. Mit native OAuth
+          Gilt für „Copy client config“ und die Adressprüfung unter „Remote access“. Mit client_sign_in
           Pflicht: die Adresse, unter der deine MCP-Clients die App erreichen.
-      native_oauth:
-        name: "Native OAuth-Anmeldung auf Port 3001"
+      gateway_access:
+        name: "Zugriff auf Port 3001"
         description: >-
-          MCP-Clients wie ChatGPT melden sich mit einem MCPHub-Benutzer statt mit einem Bearer-Key an.
-          Macht die Anmeldeseite von MCPHub auf Port 3001 erreichbar. Die Basis-URL oben muss die Adresse
-          sein, unter der deine MCP-Clients die App erreichen: im Heimnetz die LAN-Adresse, aus dem Internet
-          die öffentliche https-Adresse. Für den OpenAI-Tunnel nicht nötig.
+          mcp_only (Standard): nur /mcp mit Bearer-Key.
+          client_sign_in: zusätzlich der OAuth-Server und die Anmeldeseite von MCPHub, damit sich MCP-Clients
+          wie ChatGPT mit einem MCPHub-Benutzer statt mit einem Bearer-Key anmelden. Diese Stufe wird mit
+          der Zeit erweitert: Neue MCPHub-Funktionen für Clients kommen nach einer Prüfung hinzu; bis dahin
+          gibt es sie nur über den Vollzugriff auf Port 3002 (siehe Netzwerk).
+          Mit client_sign_in muss die Basis-URL oben die Adresse sein, die deine MCP-Clients nutzen:
+          im Heimnetz die LAN-Adresse, aus dem Internet die öffentliche https-Adresse; für den OpenAI-Tunnel
+          nicht nötig.
+          Port 3001 nimmt dann MCPHub-Anmeldungen an. Das eingebaute Konto admin hat weiterhin das beim
+          ersten Start erzeugte Passwort. Ändere es in MCPHub unter Users oder lege dort eigene Konten an.
           Lies vorher die Dokumentation.
   home_assistant:
     name: "Home Assistant MCP (offiziell)"
@@ -115,3 +121,8 @@ network:
   3001/tcp: >-
     MCP-Eingang: nur /mcp mit MCPHub-Bearer-Key, keine Weboberfläche.
     Für LAN-Clients und die Cloudflared-/Tailscale-App. Leer = deaktiviert.
+  3002/tcp: >-
+    Vollzugriff: die gesamte MCPHub-Weboberfläche und API mit der eigenen Anmeldung von MCPHub.
+    Standardmäßig aus; zum Aktivieren einen Port wie 3002 eintragen. Nur im LAN, solange du ihn nicht
+    weiterleitest. Das eingebaute Konto admin hat weiterhin das beim ersten Start erzeugte Passwort.
+    Ändere es in MCPHub unter Users oder lege dort eigene Konten an.

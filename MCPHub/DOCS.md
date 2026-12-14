@@ -284,9 +284,11 @@ contain no API keys, Tunnel IDs, or user tokens.
 
 Cloudflare and Tailscale run in their own Home Assistant Apps, which already
 manage connectors, updates and logs. They forward to MCPHub's MCP-only gateway
-on port `3001` (see [LAN access](https://github.com/HyperCriSiS/Home-Assistant-Apps/blob/main/MCPHub/LAN_ACCESS.md)). The gateway accepts only
+on port `3001` (see [LAN access](https://github.com/HyperCriSiS/Home-Assistant-Apps/blob/main/MCPHub/LAN_ACCESS.md)). By default the gateway accepts only
 `/mcp` routes, MCPHub checks the bearer key, and the web interface, login and
-management API are never reachable through it.
+management API are not reachable through it. [`gateway_access`](#gateway_access)
+adds client sign-in, and the separate [full access port](#full-access-port-3002)
+serves the whole of MCPHub.
 
 - [Cloudflared App](https://my.home-assistant.io/redirect/supervisor_addon/?addon=396f0234_cloudflared&repository_url=https%3A%2F%2Fgithub.com%2Fhomeassistant-apps%2Frepository)
 - [Tailscale App](https://my.home-assistant.io/redirect/supervisor_addon/?addon=a0d7b954_tailscale&repository_url=https%3A%2F%2Fgithub.com%2Fhassio-addons%2Frepository)
@@ -305,16 +307,42 @@ Optional. The address your MCP clients use, without a path, for example
   Only a `401` that carries the gateway's `X-MCPHub-Gateway` marker counts as
   reachable, which proves the full path through Cloudflare or Funnel.
 
-### `native_oauth`
+### `gateway_access`
 
-Default `false`. When enabled, MCP clients that support OAuth 2.0 (for example
+What the gateway on port `3001` serves:
+
+| Value | Port `3001` serves |
+| --- | --- |
+| `mcp_only` (default) | `/mcp` routes with a bearer key and `/health`. |
+| `client_sign_in` | The same, plus MCPHub's OAuth server and the sign-in page it needs. |
+
+With `client_sign_in`, MCP clients that support OAuth 2.0 (for example
 ChatGPT) can connect to `<external_url>/mcp/...` without a bearer key: the
 client registers itself, you sign in with an MCPHub user and approve the
 access, and MCPHub issues the tokens. Bearer keys keep working.
 
-With the option off, the gateway on port `3001` serves exactly what it served
-before. With it on, it additionally serves only these paths; the dashboard, the
-management API and everything else still return 404:
+> Port 3001 now accepts MCPHub sign-ins. The built-in account `admin` still has
+> the password generated on first start. Change it in MCPHub under Users, or
+> create your own accounts there.
+
+The App prints the same notice to its log at every start while the level is
+active. The App never changes MCPHub accounts; you manage them in MCPHub under
+**Users**, reached through the Home Assistant sidebar.
+
+`client_sign_in` is extended over time. A new MCPHub feature joins the level
+after a review, and only when all three hold:
+
+1. MCP clients need it to sign in, connect or use tools; it is not
+   administration.
+2. It does not grant admin rights over port `3001` (servers, settings, users,
+   groups, keys).
+3. It is a closed set of paths that the App's integration test can cover.
+
+Until then such a feature is only available through the
+[full access port](#full-access-port-3002).
+
+With `client_sign_in` the gateway additionally serves only these paths; the
+dashboard, the management API and everything else still return 404:
 
 | Path | Purpose |
 | --- | --- |
@@ -342,7 +370,7 @@ Security notes:
   `3001`**, including through Cloudflare or Tailscale Funnel. Use long, unique
   passwords for every MCPHub user. This includes the built-in `admin` user:
   MCPHub generates its password on the first start and prints it once to the
-  App log. Change it under **Users** before enabling this option.
+  App log. Change it under **Users** before selecting this level.
 - Create **one non-admin MCPHub user per connected service** and sign in with
   that user when the service asks for access. Administrators see every server
   and group, so do not approve a client with an admin user.
@@ -362,6 +390,41 @@ Security notes:
   that address.
 - Passkey and social sign-in and self-registration are not available through
   the gateway.
+
+### Full access port `3002`
+
+Disabled by default. It serves everything MCPHub serves, like a native MCPHub
+installation: the dashboard, the management API, the OAuth server and every
+future MCPHub route, protected by MCPHub's own sign-in instead of your Home
+Assistant login. Only the tunnel dashboard stays exclusive to the Home
+Assistant sidebar.
+
+To enable it, open **MCPHub → Network**, enter a host port such as `3002` for
+`3002/tcp`, save and restart the App. Clear the field to disable it again. The
+App asks the Supervisor at every start whether the port is mapped and serves
+it only then; if that request fails, the port stays closed.
+
+> Port 3002 now accepts MCPHub sign-ins. The built-in account `admin` still has
+> the password generated on first start. Change it in MCPHub under Users, or
+> create your own accounts there.
+
+The App prints the same notice to its log at every start while the port is
+enabled.
+
+- The port uses plain HTTP and is reachable from your LAN only, unless you
+  forward it. Everyone who can reach it can try to sign in, and an MCPHub
+  administrator who signs in there controls every server, key and user. Do
+  not forward it to the internet without an additional protection such as
+  Cloudflare Access or a Tailscale network.
+- Use one MCPHub user per client and give every group a visibility, as
+  described for `client_sign_in` above: a group without a visibility setting
+  is open to every signed-in user.
+- A request to this port is never a Home Assistant session: the App removes
+  all Home Assistant identity headers, exactly as on port `3001`.
+- Sign-in attempts are limited to one per second per client address (burst of
+  five). Requests to `/api/auth/login`, `/oauth/...` and `/login` are not
+  written to the App log, and all other requests are logged without query
+  string and referrer.
 
 ### Cloudflare
 
@@ -443,6 +506,8 @@ per-installation trust marker generated by the App.
 The MCP gateway explicitly removes all Home Assistant identity and trust headers
 before proxying to MCPHub. A remote client or misconfigured tunnel can therefore
 never impersonate a Home Assistant user or reach the MCPHub dashboard or API.
+The optional [full access port](#full-access-port-3002) removes the same headers;
+there the dashboard and API require an MCPHub sign-in.
 
 ## 🔑 Authentication model
 
@@ -455,8 +520,9 @@ paths:
   scoped to the configured MCP route whenever possible.
 - LAN, Cloudflare and Tailscale clients use MCPHub bearer keys you create under
   **Keys**; MCPHub can limit each key to specific servers or groups.
-- With `native_oauth` enabled, the same clients can instead sign in with an
-  MCPHub user through OAuth 2.0 and get that user's access.
+- With `gateway_access` set to `client_sign_in`, the same clients can instead
+  sign in with an MCPHub user through OAuth 2.0 and get that user's access.
+- The optional full access port `3002` uses MCPHub's own user sign-in.
 
 Home Assistant Ingress does not reuse any of these credentials. When upgrading from
 an older version, the App removes the system keys of the former built-in Cloudflare
@@ -604,7 +670,7 @@ for those routes.
 The MCP gateway serves only `/mcp`, `/mcp/<group-or-server>` and
 `/mcp/$smart[/<group>]`. Every other path, including the MCPHub interface,
 returns 404. OAuth clients additionally need the paths listed under
-[`native_oauth`](https://github.com/HyperCriSiS/Home-Assistant-Apps/blob/main/MCPHub/DOCS.md#native_oauth).
+[`gateway_access`](https://github.com/HyperCriSiS/Home-Assistant-Apps/blob/main/MCPHub/DOCS.md#gateway_access).
 
 ### A server fails to start
 
