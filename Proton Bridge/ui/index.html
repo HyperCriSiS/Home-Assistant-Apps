@@ -154,8 +154,10 @@
     <ul class="hints">
       <li><strong>Username and password:</strong> per account under <em>Mailbox details</em>.</li>
       <li><strong>Encryption:</strong> choose SSL/TLS, not STARTTLS. Bridge accepts only encrypted connections.</li>
-      <li><strong>Certificate:</strong> Bridge uses its own self-signed certificate. Turn off certificate
-        verification, or accept the certificate when the app asks.</li>
+      <li><strong>Certificate warning:</strong> expected on the first connection. Bridge signs its own
+        certificate, issued for <code>127.0.0.1</code>, so no app can verify it. The connection is still
+        encrypted. Accept it once for IMAP and once for SMTP, for example in Thunderbird for Android with
+        <em>Advanced</em> and then <em>Accept risk and continue</em>.</li>
     </ul>
   </section>
 </main>
