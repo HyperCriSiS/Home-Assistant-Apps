@@ -1,21 +1,22 @@
 ---
-name: "Proton Bridge"
+name: "Proton Bridge (Dev)"
 description: >-
   Proton Mail Bridge 3.27.2 - IMAP and SMTP access to Proton Mail for Home
   Assistant and local mail clients
-version: "v2026.12.14.1"
+version: "v2026.12.14.1-dev.358"
 slug: proton_bridge
-url: "https://github.com/HyperCriSiS/Home-Assistant-Apps/tree/main/Proton%20Bridge"
+url: "https://github.com/HyperCriSiS/Home-Assistant-Apps/tree/dev-proton-bridge/Proton%20Bridge"
 # Prebuilt on GitHub Actions; the Supervisor pulls instead of building locally.
 image: "ghcr.io/hypercrisis/{arch}-proton-bridge"
 # The image brings its own tini (see Dockerfile); the Dev store generator
 # relies on init: false.
 init: false
+stage: experimental
 arch:
   - amd64
   - aarch64
 panel_icon: mdi:email-lock
-panel_title: Proton Bridge
+panel_title: "Proton Bridge (Dev)"
 panel_admin: true
 startup: services
 boot: auto
