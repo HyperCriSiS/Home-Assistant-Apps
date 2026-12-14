@@ -15,7 +15,7 @@ The App has no options. Accounts, address mode and connection security are set i
 
 ## 🔌 Connection settings
 
-| Setting | Email programs (Thunderbird, Outlook, Apple Mail) | Home Assistant |
+| Setting | Email clients (Thunderbird, Outlook, Apple Mail) | Home Assistant |
 | --- | --- | --- |
 | Server | the IP address of Home Assistant, shown on the page | the App's host name on the internal network, shown on the page |
 | IMAP port | `9143`, or the host port set for `9143/tcp` | `9143` |
@@ -35,7 +35,7 @@ The page reads the IP address of Home Assistant and the host ports from the Supe
 
 | Port | Purpose |
 | --- | --- |
-| `9143/tcp` | IMAP with SSL for email programs in your network. Open by default; leave it blank to turn it off. Home Assistant reaches the App on the internal network either way. |
+| `9143/tcp` | IMAP with SSL for email clients in your network. Open by default; leave it blank to turn it off. Home Assistant reaches the App on the internal network either way. |
 | `9025/tcp` | SMTP with SSL, as above. |
 
 Bridge serves decrypted mail on these ports, protected by the Bridge password and SSL. Use them only in a network you trust and never forward them to the internet.
@@ -61,6 +61,6 @@ A backup of this App holds everything needed to open the Bridge vault: the accou
 - **The page says Bridge is not reachable:** Bridge is starting or restarting; the App log shows why.
 - **Sign-in fails with a security key prompt:** accounts that only allow FIDO2 keys cannot sign in here. Add an authenticator app to the account.
 - **The IMAP integration cannot connect:** certificate verification must be off. The host is the one shown on the page, not `localhost`.
-- **An email program cannot connect:** choose SSL/TLS, not STARTTLS, and accept Bridge's certificate. The server is the IP address shown on the page.
+- **An email client cannot connect:** choose SSL/TLS, not STARTTLS, and accept Bridge's certificate. The server is the IP address shown on the page.
 - **A mail client reports a wrong password:** use the Bridge password from **Mailbox details**, not the Proton password.
 - **An account shows Signed out:** Proton ended the session, for example after a password change. Choose **Sign in** next to it.

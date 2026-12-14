@@ -81,7 +81,7 @@ IMAP and SMTP use SSL only. For sending mail, the SMTP notify integration uses p
 - Proton's official Bridge release on amd64; on aarch64 the same release built from Proton's source.
 - Sign-in with password, two-factor code, mailbox password and human verification in the sidebar page.
 - Several accounts, combined or split address mode, synchronization progress and storage use per account.
-- IMAP and SMTP with SSL for email programs in your network and for Home Assistant.
+- IMAP and SMTP with SSL for email clients in your network and for Home Assistant.
 - No telemetry, no self-update: Home Assistant updates the App.
 
 ## ⚙️ Configuration
