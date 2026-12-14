@@ -179,9 +179,21 @@ class ClientSignInTests(unittest.TestCase):
 
     def test_login_is_rate_limited_as_in_the_upstream_guide(self):
         login, routes = self.oauth_locations()
-        self.assertTrue(login.startswith("location = /api/auth/login {"))
+        self.assertTrue(login.startswith('location ~ "^/api/auth/(?:login|passkey/options|passkey/login)$" {'))
         self.assertIn("limit_req zone=login burst=5;", login)
         self.assertNotIn("limit_req", routes)
+
+    def test_sign_in_pattern_serves_only_password_and_passkey_login(self):
+        login, _ = self.oauth_locations()
+        route = re.compile(re.match(r'location ~ "(.+)" \{', login).group(1))
+        for path in ("/api/auth/login", "/api/auth/passkey/options", "/api/auth/passkey/login"):
+            with self.subTest(path=path):
+                self.assertTrue(route.fullmatch(path))
+        for path in ("/api/auth/passkeys", "/api/auth/passkeys/register/options",
+                     "/api/auth/passkeys/register", "/api/auth/passkey", "/api/auth/register",
+                     "/api/auth/passkey/options/x", "/x/api/auth/login"):
+            with self.subTest(path=path):
+                self.assertIsNone(route.fullmatch(path))
 
     def test_route_pattern_serves_only_the_oauth_flow(self):
         _, routes = self.oauth_locations()

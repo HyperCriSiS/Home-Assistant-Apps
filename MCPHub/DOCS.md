@@ -351,6 +351,7 @@ dashboard, the management API and everything else still return 404:
 | `/oauth/register`, `/oauth/authorize`, `/oauth/token`, `/oauth/userinfo` | Client registration, sign-in approval, tokens |
 | `/login`, `/assets/<file>`, `/public-config` | MCPHub's sign-in page |
 | `/api/auth/login`, `/api/auth/user` | Sign-in with user name and password |
+| `/api/auth/passkey/options`, `/api/auth/passkey/login` | Sign-in with a passkey |
 
 Requirements:
 
@@ -388,8 +389,13 @@ Security notes:
   the paths above to the App log and logs its 404 answers without query string
   and referrer. A tunnel provider in front of the gateway may still record
   that address.
-- Passkey and social sign-in and self-registration are not available through
-  the gateway.
+- Passkeys are bound to the host name they were registered on. Register a
+  passkey under the same host name your MCP clients use for `external_url`,
+  for example through the [full access port](#full-access-port-3002) behind
+  that host name; a passkey registered under another name is not offered on
+  the sign-in page. Adding, listing and removing passkeys is not available
+  through port `3001`. Passkey sign-in shares the password sign-in limit.
+- Social sign-in and self-registration are not available through the gateway.
 
 ### Full access port `3002`
 

@@ -6,6 +6,7 @@
 
 - New full access port `3002`, disabled by default: enter a host port for `3002/tcp` under **Network** to reach the whole MCPHub web interface and API with MCPHub's own sign-in, like a native MCPHub installation. The tunnel dashboard stays exclusive to the Home Assistant sidebar.
 - The App log shows a notice at start while sign-in is reachable on port 3001 or 3002: the built-in account `admin` still has the password generated on first start, so change it in MCPHub under **Users** or create your own accounts.
+- `gateway_access: client_sign_in` now also accepts passkey sign-in on port `3001`. Passkeys are bound to the host name they were registered on, so register them under the host name your MCP clients use.
 
 ### Changed
 
