@@ -9,13 +9,18 @@ READER = {'X-Remote-User-Id': 'b' * 32, 'X-Remote-User-Name': 'ha_reader',
           'X-Remote-User-Groups': 'system-admin'}  # Forged group must never promote a reader.
 
 
+# Home Assistant 2026.12 sends these on every ingress request.
+INGRESS = {'X-Ingress-Path': '/api/hassio_ingress/aio-test',
+           'X-Forwarded-Prefix': '/api/hassio_ingress/aio-test'}
+
+
 def get(path, headers=None, trusted=True):
     target = os.environ.get('AIO_PROBE_HOST', '127.0.0.1')
     source = None if os.environ.get('AIO_PROBE_HOST') else (
         '127.0.0.2' if trusted else '127.0.0.1', 0)
     conn = http.client.HTTPConnection(target, 8084, timeout=10, source_address=source)
     try:
-        conn.request('GET', path, headers=headers or {})
+        conn.request('GET', path, headers={**INGRESS, **(headers or {})})
         response = conn.getresponse()
         return response.status, response.read(), dict(response.getheaders())
     finally:
@@ -45,6 +50,8 @@ status, body, _ = get('/shelfmark/', ADMIN)
 assert status == 200 and b'/api/hassio_ingress/aio-test/shelfmark/' in body
 status, body, headers = get('/library/', ADMIN)
 assert status == 200 and b'/api/hassio_ingress/aio-test/library' in body
+assert b'"/api/hassio_ingress/aio-test/library/static/' in body, 'CWA assets lost /library'
+assert b'"/api/hassio_ingress/aio-test/static/' not in body, 'CWA assets lost /library'
 assert b'class="aio-modern"' in body
 assert b'css/caliBlur.css' not in body, 'caliBlur stylesheet must not load'
 assert b'class="aio-back"' in body, 'back arrow missing'
