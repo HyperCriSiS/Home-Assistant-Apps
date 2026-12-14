@@ -15,6 +15,10 @@ updates:
   - package-ecosystem: npm
     directory: "/.github/tests/e2e"
     target-branch: dev-trilium
+    # With "/" the branch name gets a ".github" component, which Git refuses,
+    # so every Dependabot pull request for this directory failed to open.
+    pull-request-branch-name:
+      separator: "-"
     schedule:
       interval: weekly
     cooldown:
