@@ -33,7 +33,7 @@ Rules that hold on both ports:
 - Every proxied request has `X-MCPHub-HA-Proxy-Secret` and every `X-Remote-User-*`
   header cleared, so a request to 3001 or 3002 is never a Home Assistant session.
 - The tunnel console (`/_mcphub_tunnels/`, port 8093) stays Ingress-only.
-- A login rate limit on `/api/auth/login`, from upstream's nginx guide.
+- A login rate limit on `/api/auth/login` and the passkey sign-in routes, from upstream's nginx guide.
 - Requests that can carry passwords, codes or tokens stay out of the access log.
 - The App never changes MCPHub accounts. The built-in `admin` account keeps the
   password upstream generated on first start. Accounts are managed in MCPHub's own
@@ -127,5 +127,6 @@ it reads upstream release notes; the owner decides.
 ## Later
 
 - Extend level 2 with client-facing upstream features under the growth rule.
+  Done so far: passkey sign-in (`/api/auth/passkey/options`, `/api/auth/passkey/login`).
 - Revisit whether level 2 is still needed once upstream ships its own route
   scoping for reverse proxies.
