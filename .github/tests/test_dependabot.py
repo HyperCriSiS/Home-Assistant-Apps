@@ -18,6 +18,15 @@ class DependabotTests(unittest.TestCase):
                 self.assertFalse(directory.strip("/").startswith(".github"), directory)
                 self.assertTrue((ROOT / directory.strip("/")).is_dir(), directory)
 
+    def test_dev_branch_updates_touch_only_their_app_folder(self):
+        # The automated releases accept only App changes on dev-<app>; shared
+        # files there would block every upstream update until a manual release.
+        config = yaml.safe_load((ROOT / ".github/dependabot.yml").read_text(encoding="utf-8"))
+        for update in config["updates"]:
+            if update.get("target-branch", "main").startswith("dev-"):
+                folder = ROOT / update["directory"].strip("/")
+                self.assertTrue((folder / "config.yaml").is_file(), update["directory"])
+
 
 if __name__ == "__main__":
     unittest.main()
