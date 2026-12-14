@@ -1,5 +1,17 @@
 [
   {
+    "revision": 351,
+    "version": "v2026.12.13-1-dev.351",
+    "source_sha": "f5c522059e13dc95cb3d0d7ceec93adc174b1d33",
+    "baseline": false,
+    "commits": [
+      {
+        "sha": "f5c522059e13dc95cb3d0d7ceec93adc174b1d33",
+        "subject": "feat(mcphub): gateway access levels and full access port 3002 (#324)"
+      }
+    ]
+  },
+  {
     "revision": 350,
     "version": "v2026.12.13-dev.350",
     "source_sha": "f413aad9be3d1d319cfca00abe14acea3bebca79",

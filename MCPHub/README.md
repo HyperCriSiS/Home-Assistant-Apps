@@ -85,8 +85,13 @@ MCP clients in your LAN can connect on host port **3001**, enabled by default:
 
 Port 3001 serves **only MCP endpoints** plus an unauthenticated `/health` check. MCPHub's web interface, login and management API
 are not reachable there; they are available exclusively through the Home Assistant sidebar
-(Ingress) with your Home Assistant login. The only exception is opt-in: the `native_oauth`
-option adds MCPHub's OAuth endpoints and its sign-in page to this port.
+(Ingress) with your Home Assistant login. Two exceptions are opt-in: the `gateway_access`
+level `client_sign_in` adds MCPHub's OAuth endpoints and its sign-in page to this port, and
+the separate full access port 3002 (disabled by default) serves the whole MCPHub web interface
+and API with MCPHub's own sign-in. Either one makes password sign-in reachable: the built-in
+account `admin` still has the password generated on first start, so change it in MCPHub under
+Users, or create your own accounts there. See
+[DOCS.md](https://github.com/HyperCriSiS/Home-Assistant-Apps/blob/main/MCPHub/DOCS.md#gateway_access).
 
 In Home Assistant, go to **MCPHub → Network** to change the **left-hand host port** if 3001 is occupied. Leave the host-port field empty to turn LAN MCP access off. The connection uses plain HTTP, so only use it on a trusted local network.
 
@@ -239,7 +244,7 @@ The Home Assistant App configuration contains Home Assistant MCP and remote-acce
 | `tunnel_mcp_path` | `/mcp` | MCPHub route exposed through the tunnel |
 | `tunnel_log_level` | `info` | OpenAI tunnel log verbosity |
 | `external_url` | empty | Address MCP clients use (for example `https://mcp.example.com`); sets MCPHub's base URL for **Copy client config** and enables the dashboard's address check |
-| `native_oauth` | `false` | Lets OAuth 2.0 clients such as ChatGPT sign in with an MCPHub user on port 3001; exposes MCPHub's sign-in page there, see [DOCS.md](https://github.com/HyperCriSiS/Home-Assistant-Apps/blob/main/MCPHub/DOCS.md#native_oauth) |
+| `gateway_access` | `mcp_only` | What port 3001 serves: `mcp_only` (only `/mcp` with a bearer key) or `client_sign_in` (also MCPHub's OAuth server and sign-in page, so OAuth 2.0 clients such as ChatGPT sign in with an MCPHub user), see [DOCS.md](https://github.com/HyperCriSiS/Home-Assistant-Apps/blob/main/MCPHub/DOCS.md#gateway_access) |
 
 MCP server configuration itself is managed from the MCPHub Web UI. Changing
 `home_assistant_mcp_server_name` removes the old managed entry; update any
