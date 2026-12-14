@@ -28,7 +28,7 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual(CONFIG["slug"], "proton_bridge")
         self.assertEqual(CONFIG["image"], "ghcr.io/hypercrisis/{arch}-proton-bridge")
         self.assertEqual(CONFIG["url"], "https://github.com/HyperCriSiS/Home-Assistant-Apps/tree/main/Proton%20Bridge")
-        self.assertRegex(CONFIG["version"], r"^v\d{4}\.\d{2}\.\d{2}(\.[1-9]\d*)?$")
+        self.assertRegex(CONFIG["version"], r"^v\d{4}\.\d{2}\.\d{2}(-[1-9]\d*)?$")
         self.assertTrue(CONFIG["description"].startswith(f"Proton Mail Bridge {VERSION} - "))
         self.assertEqual(CONFIG["arch"], ["amd64", "aarch64"])
         # The Dev store generator adds "stage: experimental" after "init: false".
