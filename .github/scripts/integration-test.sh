@@ -149,7 +149,7 @@ curl --fail --silent --show-error "${PROXY_URL}/" | grep -qi '<html'
 
 WEBSOCKET_URL="ws://127.0.0.1:18080/" python3 .github/scripts/test_websocket.py
 
-BASE_URL="${PROXY_URL}" npm --prefix .github/tests/e2e test
+BASE_URL="${PROXY_URL}" npm --prefix tests/trilium-e2e test
 
 # Verify persistence across an ordinary container restart using the same Home Assistant data volume.
 # The Supervisor writes the App options to options.json in the data volume; the restart must apply them.
