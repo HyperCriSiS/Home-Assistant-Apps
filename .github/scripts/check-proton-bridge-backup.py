@@ -3,9 +3,9 @@
 
 Usage: check-proton-bridge-backup.py <backup.tar> <app slug> <config.yaml> <prebuilt true|false>
 
-Nothing that backup_exclude names may be in the App archive, Bridge's vault and
-keychain must be, the message store must be only a link into /share, and an App
-installed from a prebuilt image must not carry that image in its backup.
+Nothing that backup_exclude names may be in the App archive (that includes the
+message store and its sync state), Bridge's vault and keychain must be, and an
+App installed from a prebuilt image must not carry that image in its backup.
 """
 import fnmatch
 import re
@@ -18,9 +18,8 @@ REQUIRED = (
     "home/.password-store/.gpg-id",
     "home/.gnupg/pubring.kbx",
 )
-# The message store and its sync state live in /share; only the links are backed up.
-LINKS = ("home/.local/share/protonmail/bridge-v3/gluon",)
-LINK_TARGETS = ("home/.local/share/protonmail/bridge-v3/gluon", "home/.config/protonmail/bridge-v3/imap-sync")
+# Neither may be a link out of /data, for example into /share.
+STORES = ("home/.local/share/protonmail/bridge-v3/gluon", "home/.config/protonmail/bridge-v3/imap-sync")
 
 
 def exclusions(config: str) -> list[str]:
@@ -46,10 +45,10 @@ def main() -> None:
     leaked = sorted(path for path in data if any(fnmatch.fnmatch(path, p) for p in patterns))
     missing = [path for path in REQUIRED if path not in data]
     images = [m.name for m in members if m.name.lstrip("./") == "image.tar"]
-    missing += [path for path in LINKS if path not in data]
-    not_links = [path for path in LINK_TARGETS if path in data
-                 and not (data[path].issym() and data[path].linkname.startswith("/share/proton_bridge/"))]
-    inside = sorted(path for path in data for link in LINK_TARGETS if path.startswith(link + "/"))
+    links = [path for path in STORES if path in data and data[path].issym()]
+    # The message store always exists once Bridge ran, so its exclusion must show.
+    missing += [path for path in STORES[:1] if path not in data]
+    inside = sorted(path for path in data for store in STORES if path.startswith(store + "/"))
 
     size = sum(m.size for m in members)
     print(f"App archive: {len(members)} entries, {size / 1024:.0f} KiB uncompressed")
@@ -61,8 +60,8 @@ def main() -> None:
         problems.append(f"excluded files are in the backup: {leaked}")
     if missing:
         problems.append(f"required files are missing: {missing}")
-    if not_links or inside:
-        problems.append(f"the message store is in the backup instead of /share: {not_links + inside}")
+    if links or inside:
+        problems.append(f"the message store is in the backup or a link: {links + inside}")
     if prebuilt == "true" and images:
         problems.append("the backup carries the App image although it is prebuilt")
     if problems:
