@@ -39,6 +39,23 @@ if os.environ.get('CWA_SOURCE'):
     current_user = native_login.current_user
     login_required = native_login.login_required
 
+INTERNAL_TOKEN = 'container-secret'
+_token_dir = tempfile.mkdtemp()
+Path(_token_dir, 'token').write_text(INTERNAL_TOKEN)
+os.environ['CWA_INTERNAL_TOKEN_FILE'] = str(Path(_token_dir, 'token'))
+if os.environ.get('CWA_SOURCE'):
+    spec = importlib.util.spec_from_file_location('cps.internal_api', source / 'cps/internal_api.py')
+    internal_api = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(internal_api)
+else:
+    from flask import request as _request
+    internal_api = SimpleNamespace(
+        INTERNAL_TOKEN_HEADER='X-CWA-Internal-Token',
+        is_valid_internal_token=lambda token: token == INTERNAL_TOKEN,
+        _peer_is_loopback=lambda: ((_request.environ.get('werkzeug.proxy_fix.orig') or {})
+                                   .get('REMOTE_ADDR') or _request.environ['REMOTE_ADDR']) == '127.0.0.1')
+CPS_MODULES = {'cps': SimpleNamespace(internal_api=internal_api), 'cps.internal_api': internal_api}
+
 Base = declarative_base()
 ADMIN_ID = 'a' * 32
 READER_ID = 'b' * 32
@@ -75,6 +92,9 @@ class SSOTest(unittest.TestCase):
             self.assertFalse(response.json['role'] & 1)
 
     def setUp(self):
+        modules = patch.dict(sys.modules, CPS_MODULES)
+        modules.start()
+        self.addCleanup(modules.stop)
         self.engine = create_engine('sqlite://')
         Base.metadata.create_all(self.engine)
         self.db = sessionmaker(bind=self.engine)()
@@ -96,7 +116,7 @@ class SSOTest(unittest.TestCase):
         lm = LoginManager(app)
         lm.user_loader(lambda uid: self.db.get(User, int(uid)))
         auth = HTTPBasicAuth()
-        um = SimpleNamespace(auth=auth)
+        um = self.um = SimpleNamespace(auth=auth)
         CSRFProtect(app)
         install(app, self.config, self.constants,
                 SimpleNamespace(session=self.db, User=User), um, self.options)
@@ -133,6 +153,30 @@ class SSOTest(unittest.TestCase):
 
     def headers(self, uid=READER_ID, **extra):
         return {'X-CWA-Ingress': '1', 'X-Remote-User-Id': uid, **extra}
+
+    def test_cwa_internal_calls_need_loopback_and_the_container_token(self):
+        app = self.make_app()
+        # CWA exempts its token-protected internal endpoints from CSRF.
+        app.post('/cwa-internal/reconnect-db')(app.extensions['csrf'].exempt(
+            lambda: 'proxy user: %s' % self.um.load_user_from_reverse_proxy_header(None)))
+        client = app.test_client()
+        token = {'X-CWA-Internal-Token': INTERNAL_TOKEN}
+        # No HA identity is set, and the proxy-login alias stays empty instead of failing.
+        self.assertEqual(client.post('/cwa-internal/reconnect-db', headers=token).text,
+                         'proxy user: None')
+        rejected = (
+            ('/cwa-internal/reconnect-db', {'X-CWA-Internal-Token': 'wrong'}, {}),
+            # nginx connects over loopback; the socket peer ProxyFix saved decides.
+            ('/cwa-internal/reconnect-db', token,
+             {'REMOTE_ADDR': '127.0.0.1', 'werkzeug.proxy_fix.orig': {'REMOTE_ADDR': '172.30.32.2'}}),
+            ('/cwa-internal/reconnect-db', token, {'REMOTE_ADDR': '172.30.32.2'}),
+            # The token opens only CWA's internal endpoints, never the App.
+            ('/write', token, {}),
+        )
+        for path, headers, environ in rejected:
+            with self.subTest(path=path, headers=headers, environ=environ):
+                self.assertEqual(client.post(path, headers=headers,
+                                             environ_base=environ).status_code, 403)
 
     def test_admin_mapping_needs_no_auto_creation(self):
         self.options['auto_create_users'] = False
