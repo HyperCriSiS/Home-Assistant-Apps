@@ -187,7 +187,7 @@ for path in / /login /api/servers /api/better-auth/user /api/settings \
     /.well-known/oauth-authorization-server /.well-known/oauth-protected-resource \
     /.well-known/oauth-protected-resource/mcp /oauth/register /oauth/authorize \
     /oauth/token /oauth/userinfo /public-config /api/auth/login /api/auth/user \
-    /assets/index.js \
+    /api/auth/passkey/options /api/auth/passkey/login /assets/index.js \
     /api/../mcp /mcp/../api/servers /mcp/%2e%2e/api/servers; do
   lan_code="$(curl --silent --path-as-is --output /dev/null --write-out '%{http_code}' \
     --max-time 5 "http://127.0.0.1:${lan_port}${path}")"
@@ -629,6 +629,15 @@ for asset in re.findall(r'"\./(assets/[^"]+)"', page):
     assert call("/" + asset)[0] == 200, asset
 assert call("/public-config")[0] == 200
 assert call("/oauth/userinfo")[0] == 401
+
+# Passkey sign-in from the login page: MCPHub binds passkeys to the hostname
+# the browser reports, so the challenge must reach it with the Origin intact.
+status, _, body = call("/api/auth/passkey/options", data={},
+                       headers={"Origin": "https://mcp.example.com"})
+assert status == 200 and json.loads(body)["challengeToken"], (status, body)
+assert call("/api/auth/passkey/login", data={})[0] == 400
+# Managing passkeys stays Ingress-only.
+assert call("/api/auth/passkeys")[0] == 404
 
 login = {"username": "admin", "password": "not-the-password"}
 assert call("/api/auth/login", data=login)[0] == 401

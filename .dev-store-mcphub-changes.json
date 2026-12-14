@@ -1,5 +1,17 @@
 [
   {
+    "revision": 352,
+    "version": "v2026.12.13-1-dev.352",
+    "source_sha": "a9a8c7ce93ca602e00b238de650ac19e03ba3d02",
+    "baseline": false,
+    "commits": [
+      {
+        "sha": "a9a8c7ce93ca602e00b238de650ac19e03ba3d02",
+        "subject": "feat(mcphub): accept passkey sign-in on the client_sign_in gateway (#325)"
+      }
+    ]
+  },
+  {
     "revision": 351,
     "version": "v2026.12.13-1-dev.351",
     "source_sha": "f5c522059e13dc95cb3d0d7ceec93adc174b1d33",
