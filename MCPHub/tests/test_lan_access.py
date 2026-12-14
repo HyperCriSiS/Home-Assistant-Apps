@@ -301,9 +301,11 @@ class FullAccessPortTests(unittest.TestCase):
         login_route = re.compile(re.match(r'location ~\* "(.+)" \{', login).group(1), re.I)
         sign_in_route = re.compile(re.match(r'location ~\* "(.+)" \{', sign_in).group(1), re.I)
         # Express ignores letter case and a trailing slash, so Nginx must too.
-        for path in ("/api/auth/login", "/api/auth/login/", "/API/Auth/Login"):
+        for path in ("/api/auth/login", "/api/auth/login/", "/API/Auth/Login",
+                     "/api/auth/passkey/options", "/api/auth/passkey/login/"):
             self.assertTrue(login_route.search(path), path)
-        for path in ("/api/auth/loginx", "/api/auth/user", "/x/api/auth/login"):
+        for path in ("/api/auth/loginx", "/api/auth/user", "/x/api/auth/login",
+                     "/api/auth/passkeys", "/api/auth/passkeys/register"):
             self.assertFalse(login_route.search(path), path)
         for path in ("/oauth/authorize", "/oauth/token", "/OAuth/token", "/login", "/login/"):
             self.assertTrue(sign_in_route.search(path), path)

@@ -389,12 +389,17 @@ Security notes:
   the paths above to the App log and logs its 404 answers without query string
   and referrer. A tunnel provider in front of the gateway may still record
   that address.
-- Passkeys are bound to the host name they were registered on. Register a
-  passkey under the same host name your MCP clients use for `external_url`,
-  for example through the [full access port](#full-access-port-3002) behind
-  that host name; a passkey registered under another name is not offered on
-  the sign-in page. Adding, listing and removing passkeys is not available
-  through port `3001`. Passkey sign-in shares the password sign-in limit.
+- Passkeys are bound to the exact host name of the page they were registered
+  on. Only a passkey registered under the host name of `external_url` is
+  offered here. Passkeys registered through Home Assistant Ingress or through
+  the [full access port](#full-access-port-3002) under a LAN address do not
+  work on this sign-in page, and browsers refuse passkeys on plain `http://`
+  addresses other than `localhost`. Registering one for this host name
+  therefore requires serving MCPHub's full interface under that name while
+  you add it, for example by pointing the host name at port `3002` for that
+  moment, which exposes the whole interface as long as it lasts. Adding,
+  listing and removing passkeys is not available through port `3001`.
+  Passkey sign-in shares the password sign-in limit.
 - Social sign-in and self-registration are not available through the gateway.
 
 ### Full access port `3002`
@@ -427,9 +432,9 @@ enabled.
   is open to every signed-in user.
 - A request to this port is never a Home Assistant session: the App removes
   all Home Assistant identity headers, exactly as on port `3001`.
-- Sign-in attempts are limited to one per second per client address (burst of
-  five). Requests to `/api/auth/login`, `/oauth/...` and `/login` are not
-  written to the App log, and all other requests are logged without query
+- Password and passkey sign-in attempts are limited to one per second per
+  client address (burst of five). Sign-in requests, `/oauth/...` and `/login`
+  are not written to the App log, and all other requests are logged without query
   string and referrer.
 
 ### Cloudflare
