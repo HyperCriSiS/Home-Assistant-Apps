@@ -5,6 +5,7 @@
 ### Fixed
 
 - The library opens styled again under Home Assistant 2026.12: CWA took the new `X-Forwarded-Prefix` header as its base path and loaded its styles, scripts and covers from the wrong address.
+- Imports finish their follow-up again (database reconnect, duplicate cache and scan): the Home Assistant sign-in layer rejected CWA's own internal calls, which retried endlessly.
 
 ## v2026.12.02
 
