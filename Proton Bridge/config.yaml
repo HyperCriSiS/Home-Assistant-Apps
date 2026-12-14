@@ -41,12 +41,12 @@ ingress: true
 ingress_port: 8099
 # Reads the host address and host ports for the connection settings on the page.
 hassio_api: true
-# Open by default for email programs in the network; both accept SSL only.
+# Open by default for email clients in the network; both accept SSL only.
 ports:
   "9143/tcp": 9143
   "9025/tcp": 9025
 ports_description:
-  "9143/tcp": "IMAP (SSL) for email programs in your network"
-  "9025/tcp": "SMTP (SSL) for email programs in your network"
+  "9143/tcp": "IMAP (SSL) for email clients in your network"
+  "9025/tcp": "SMTP (SSL) for email clients in your network"
 options: {}
 schema: {}
