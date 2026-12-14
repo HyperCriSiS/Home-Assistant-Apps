@@ -15,7 +15,9 @@ updates:
   - package-ecosystem: npm
     # Outside .github: Dependabot may change files there only for GitHub Actions.
     directory: "/tests/trilium-e2e"
-    target-branch: dev-trilium
+    # Shared test tooling: on dev-trilium it would block the automated release,
+    # which accepts only upstream updates there.
+    target-branch: main
     schedule:
       interval: weekly
     cooldown:
