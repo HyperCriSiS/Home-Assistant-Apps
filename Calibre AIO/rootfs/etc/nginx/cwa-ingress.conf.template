@@ -40,6 +40,8 @@ http {
             # ProxyFix would make that the script root and drop /library.
             proxy_set_header X-Forwarded-Prefix __CWA_INGRESS_PATH__/library;
             proxy_set_header X-CWA-Ingress "1";
+            # Only CWA's own processes may carry its internal token.
+            proxy_set_header X-CWA-Internal-Token "";
             proxy_redirect off;
         }
         location /shelfmark/ {

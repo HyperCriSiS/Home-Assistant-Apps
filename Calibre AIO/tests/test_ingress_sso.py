@@ -134,6 +134,23 @@ class SSOTest(unittest.TestCase):
     def headers(self, uid=READER_ID, **extra):
         return {'X-CWA-Ingress': '1', 'X-Remote-User-Id': uid, **extra}
 
+    def test_cwa_internal_calls_need_loopback_and_the_container_token(self):
+        auth = SimpleNamespace(INTERNAL_TOKEN_HEADER='X-CWA-Internal-Token',
+                               is_valid_internal_token=lambda token: token == 'secret')
+        with patch.dict(sys.modules, {'cwa_internal_auth': auth}):
+            app = self.make_app()
+        # CWA exempts its token-protected internal endpoints from CSRF.
+        app.post('/cwa-internal/reconnect-db')(
+            app.extensions['csrf'].exempt(lambda: 'reconnected'))
+        client = app.test_client()
+        token = {'X-CWA-Internal-Token': 'secret'}
+        self.assertEqual(client.post('/cwa-internal/reconnect-db', headers=token).text,
+                         'reconnected')
+        self.assertEqual(client.post('/cwa-internal/reconnect-db',
+                                     headers={'X-CWA-Internal-Token': 'wrong'}).status_code, 403)
+        self.assertEqual(client.post('/cwa-internal/reconnect-db', headers=token,
+                                     environ_base={'REMOTE_ADDR': '172.30.32.2'}).status_code, 403)
+
     def test_admin_mapping_needs_no_auto_creation(self):
         self.options['auto_create_users'] = False
         response = self.make_app().test_client().get('/', headers=self.headers(ADMIN_ID))

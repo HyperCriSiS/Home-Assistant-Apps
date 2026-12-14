@@ -107,7 +107,26 @@ def install(app, config, constants, ub, usermanagement, options):
             abort(409)
         return user
 
+    try:
+        # On sys.path once CWA has loaded cps.internal_api.
+        from cwa_internal_auth import INTERNAL_TOKEN_HEADER, is_valid_internal_token
+    except ImportError:
+        INTERNAL_TOKEN_HEADER = None
+
+    def internal_call():
+        # CWA's own processes (ingest follow-up, scheduler) call its
+        # @internal_only endpoints on loopback with a container secret that
+        # nginx strips from ingress requests. CWA checks both again.
+        if INTERNAL_TOKEN_HEADER is None:
+            return False
+        peer = (request.environ.get('werkzeug.proxy_fix.orig') or {}).get('REMOTE_ADDR') \
+            or request.environ.get('REMOTE_ADDR', '')
+        return (peer in ('127.0.0.1', '::1', '::ffff:127.0.0.1')
+                and is_valid_internal_token(request.headers.get(INTERNAL_TOKEN_HEADER)))
+
     def require_ingress_identity():
+        if internal_call():
+            return
         # nginx admits only the Supervisor, then overwrites this marker.
         # CWA itself binds to loopback; forwarded peer addresses are not trusted.
         if request.headers.get('X-CWA-Ingress') != '1':
