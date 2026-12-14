@@ -107,22 +107,17 @@ def install(app, config, constants, ub, usermanagement, options):
             abort(409)
         return user
 
-    try:
-        # On sys.path once CWA has loaded cps.internal_api.
-        from cwa_internal_auth import INTERNAL_TOKEN_HEADER, is_valid_internal_token
-    except ImportError:
-        INTERNAL_TOKEN_HEADER = None
+    # CWA's own processes (ingest follow-up, scheduler) call its @internal_only
+    # endpoints on loopback with a container secret that nginx strips from
+    # ingress requests. Use CWA's own checks; CWA runs them again in the view.
+    from cps import internal_api
+    internal_paths = ('/duplicates/invalidate-cache',)
 
     def internal_call():
-        # CWA's own processes (ingest follow-up, scheduler) call its
-        # @internal_only endpoints on loopback with a container secret that
-        # nginx strips from ingress requests. CWA checks both again.
-        if INTERNAL_TOKEN_HEADER is None:
-            return False
-        peer = (request.environ.get('werkzeug.proxy_fix.orig') or {}).get('REMOTE_ADDR') \
-            or request.environ.get('REMOTE_ADDR', '')
-        return (peer in ('127.0.0.1', '::1', '::ffff:127.0.0.1')
-                and is_valid_internal_token(request.headers.get(INTERNAL_TOKEN_HEADER)))
+        return ((request.path.startswith('/cwa-internal/') or request.path in internal_paths)
+                and internal_api._peer_is_loopback()
+                and internal_api.is_valid_internal_token(
+                    request.headers.get(internal_api.INTERNAL_TOKEN_HEADER)))
 
     def require_ingress_identity():
         if internal_call():
@@ -156,8 +151,8 @@ def install(app, config, constants, ub, usermanagement, options):
     # Route upstream's alternate authentication paths (OPDS/Basic and native
     # proxy login) to the same verified identity. No password/header aliases
     # can change it, regardless of the saved CWA authentication settings.
-    usermanagement.load_user_from_reverse_proxy_header = lambda req: g.ha_ingress_user
-    usermanagement.auth.verify_password(lambda username, password: g.ha_ingress_user)
+    usermanagement.load_user_from_reverse_proxy_header = lambda req: g.get('ha_ingress_user')
+    usermanagement.auth.verify_password(lambda username, password: g.get('ha_ingress_user'))
 
     # Run before CWA's hooks and blueprint authentication on every request,
     # including static files and APIs. No cookie/password fallback is permitted.
