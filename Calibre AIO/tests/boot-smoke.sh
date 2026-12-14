@@ -63,6 +63,16 @@ for attempt in range(120):
 else: raise AssertionError("Watcher did not import the Shelfmark-delivered EPUB")'
 }
 wait_for_book
+# CWA's post-import follow-up calls its internal endpoints past the SSO layer.
+for attempt in $(seq 1 60); do
+    if docker logs calibre-aio-boot 2>&1 | grep -E 'follow-up endpoint .* returned'; then
+        echo 'CWA internal follow-up calls were rejected' >&2
+        exit 1
+    fi
+    docker logs calibre-aio-boot 2>&1 | grep -q 'Post-batch follow-up completed' && break
+    [[ "$attempt" -lt 60 ]] || { echo 'CWA post-import follow-up did not complete' >&2; exit 1; }
+    sleep 2
+done
 
 docker exec calibre-aio-boot sh -c 'printf persistent > /data/config/boot-probe'
 # Model an existing library left root-owned by an earlier app version.
