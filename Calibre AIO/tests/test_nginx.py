@@ -134,6 +134,15 @@ class NginxTest(unittest.TestCase):
         self.assertEqual(headers['X-Remote-User-Groups'], 'system-users,system-admin')
         self.assertEqual(headers['X-Script-Name'], '/api/hassio_ingress/test/library')
 
+    def test_ha_forwarded_prefix_keeps_the_library_prefix(self):
+        # HA 2026.12 sends X-Forwarded-Prefix; CWA's ProxyFix would make it the
+        # script root and drop /library from every asset and redirect URL.
+        status, body = self.request('172.30.32.2', {
+            'X-Forwarded-Prefix': '/api/hassio_ingress/test',
+            'X-Ingress-Path': '/api/hassio_ingress/test'})
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)['X-Forwarded-Prefix'], '/api/hassio_ingress/test/library')
+
     def test_shelfmark_prefix_and_websocket_headers(self):
         status, body = self.request('172.30.32.2', {
             'X-Remote-User-Id': 'a' * 32, 'Upgrade': 'websocket', 'Connection': 'Upgrade'},
