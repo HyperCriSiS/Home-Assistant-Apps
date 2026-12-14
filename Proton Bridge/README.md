@@ -68,13 +68,26 @@ Add the **IMAP** integration under **Settings → Devices & services** with the 
 
 | Field | Value |
 | --- | --- |
-| Server | the host shown on the page, for example `a0d7b954-proton-bridge` |
+| Server | the host shown on the page, for example `83d84113-proton-bridge` |
 | Port | `9143` |
 | Username | the address shown under **Mailbox details** |
 | Password | the password shown under **Mailbox details**, not your Proton password |
 | Verify SSL certificate | off |
 
 IMAP and SMTP use SSL only. For sending mail, the SMTP notify integration uses port `9025` with encryption `tls` and the same username and password.
+
+## 📱 Use with email clients
+
+Thunderbird, Outlook, Apple Mail and other email clients in your network connect to the IP address of Home Assistant, shown under **Email clients** on the page:
+
+| Field | IMAP (incoming) | SMTP (outgoing) |
+| --- | --- | --- |
+| Server | the IP address of Home Assistant | same |
+| Port | `9143` | `9025` |
+| Encryption | SSL/TLS, not STARTTLS | SSL/TLS, not STARTTLS |
+| Username and password | from **Mailbox details** | same |
+
+The client warns about the certificate on the first connection. That is expected: Bridge signs its own certificate, so no client can verify it, and the connection is still encrypted. Accept it once for IMAP and once for SMTP. The steps per client are in [DOCS.md](https://github.com/HyperCriSiS/Home-Assistant-Apps/blob/main/Proton%20Bridge/DOCS.md#-connection-settings).
 
 ## ✨ Features
 
@@ -97,6 +110,7 @@ Bridge's vault with the account sessions and the local keychain that protects it
 - Review the App logs under **Settings → Apps → Proton Bridge → Logs**.
 - If the IMAP integration reports a wrong password, copy the password from **Mailbox details** again; it is not your Proton password.
 - If the IMAP integration cannot connect, check that certificate verification is off.
+- If an email client cannot connect, check that it uses SSL/TLS and not STARTTLS, and accept the certificate warning.
 - If an account shows **Signed out**, choose **Sign in** next to it.
 
 ## 💬 Support
