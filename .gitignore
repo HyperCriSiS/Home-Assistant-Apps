@@ -1,2 +1,6 @@
 __pycache__/
 *.pyc
+
+# Trilium browser test dependencies and results
+tests/trilium-e2e/node_modules/
+tests/trilium-e2e/test-results/
