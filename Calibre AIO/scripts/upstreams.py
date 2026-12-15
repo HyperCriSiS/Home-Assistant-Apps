@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 REPOSITORIES = {'cwa': 'crocodilestick/Calibre-Web-Automated', 'shelfmark': 'calibrain/shelfmark'}
 LABELS = {'cwa': 'CWA', 'shelfmark': 'Shelfmark'}
 # App releases use the repository's CalVer scheme: vYYYY.MM.DD, -N for a further release on one day.
-APP_VERSION = r'v\d{4}\.\d{2}\.\d{2}(?:-\d+)?'
+APP_VERSION = r'v\d{4}\.\d{2}\.\d{2}(?:[.-]\d+)?'
 VERSION_LINE = re.compile(r'^version: "(' + APP_VERSION + r')"$', re.M)
 DESCRIPTION = 'Book discovery and Calibre library management in one interface'
 CHANGELOG_HEAD = '# Changelog\n\n'
@@ -69,14 +69,14 @@ def app_version(config):
 
 
 def next_version(current, today=None):
-    """The next CalVer release: today's date, or -N when a release already exists for today."""
+    """The next CalVer release: today's date, or .N when a release already exists for today."""
     base = 'v' + (today or time.strftime('%Y.%m.%d', time.gmtime()))
     if not re.fullmatch(APP_VERSION, current):
         return base
-    stem, _, suffix = current.partition('-')
-    if stem != base:
+    match = re.fullmatch(re.escape(base) + r'(?:[.-](\d+))?', current)
+    if not match:
         return base
-    return f'{base}-{int(suffix or 1) + 1}'
+    return f'{base}.{int(match[1] or 0) + 1}'
 
 
 def description(data):

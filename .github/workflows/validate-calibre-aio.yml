@@ -54,7 +54,7 @@ jobs:
           pins = json.loads((app / 'upstream.json').read_text(encoding='utf-8'))
           cwa, shelfmark = pins['cwa']['version'], pins['shelfmark']['version']
           version = str(config['version'])
-          assert re.fullmatch(r'v\d{4}\.\d{2}\.\d{2}(-\d+)?', version), version
+          assert re.fullmatch(r'v\d{4}\.\d{2}\.\d{2}([.-]\d+)?', version), version
           prefix = f'CWA {cwa} and Shelfmark {shelfmark} - '
           assert config['description'].startswith(prefix), config['description']
           assert list(config)[:6] == ['name', 'description', 'version', 'slug', 'url', 'image'], list(config)[:6]
