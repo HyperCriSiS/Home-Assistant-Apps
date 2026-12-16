@@ -41,7 +41,7 @@ def metadata(source: Path) -> tuple[str, str]:
     if config.get("image") != IMAGE or set(config["arch"]) != set(PLATFORMS):
         raise ValueError("Unexpected MCPHub image or architecture configuration")
     version = config["version"]
-    if not re.fullmatch(r"v\d{4}\.\d{2}\.\d{2}(?:-[1-9]\d*)?(?:-dev\.\d+)?", version):
+    if not re.fullmatch(r"v\d{4}\.\d{2}\.\d{2}(?:[.-][1-9]\d*)?(?:-dev\.\d+)?", version):
         raise ValueError(f"Unexpected MCPHub version: {version}")
     build = yaml.safe_load((source / "build.yaml").read_text(encoding="utf-8"))
     bases = {build["build_from"][arch] for arch in PLATFORMS}
