@@ -45,12 +45,12 @@ SYNC_SUBJECT = f"Merge remote-tracking branch 'origin/{MAIN}' into {DEV}"
 UPSTREAM_PIN = re.compile(r"samanhappy/mcphub:([0-9]+\.[0-9]+\.[0-9]+)")
 TUNNEL_PIN = re.compile(r"^ARG OPENAI_TUNNEL_VERSION=(v[0-9]+\.[0-9]+\.[0-9]+)$", re.M)
 WRAPPER_VERSION = re.compile(
-    r'^version: "(v[0-9]{4}\.[0-9]{2}\.[0-9]{2}(?:-[1-9][0-9]*)?)"$', re.M
+    r'^version: "(v[0-9]{4}\.[0-9]{2}\.[0-9]{2}(?:[.-][1-9][0-9]*)?)"$', re.M
 )
 CHANGELOG_HEADER = "# Changelog\n\n"
 CHANGELOG_LINES = (
     re.compile(r""),
-    re.compile(r"## v[0-9]{4}\.[0-9]{2}\.[0-9]{2}(?:-[1-9][0-9]*)?"),
+    re.compile(r"## v[0-9]{4}\.[0-9]{2}\.[0-9]{2}(?:[.-][1-9][0-9]*)?"),
     re.compile(r"### Changed"),
     re.compile(r"- Updated MCPHub from [0-9]+\.[0-9]+\.[0-9]+ to [0-9]+\.[0-9]+\.[0-9]+\."),
     re.compile(r"- Updated bundled OpenAI tunnel-client v[0-9.]+ to v[0-9.]+\."),
@@ -97,7 +97,7 @@ def single(pattern: re.Pattern[str], text: str, label: str) -> str:
 
 
 def as_tuple(version: str) -> tuple[int, ...]:
-    return tuple(int(part) for part in version.removeprefix("v").split("."))
+    return tuple(int(part) for part in re.split(r"[.-]", version.removeprefix("v")))
 
 
 def versions(files: dict[str, str]) -> dict[str, str]:

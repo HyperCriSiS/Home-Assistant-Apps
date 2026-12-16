@@ -29,7 +29,7 @@ ALLOWED_FILES = {
     "MCPHub/config.yaml",
 }
 WRAPPER_VERSION = re.compile(
-    r'^version: "(v([0-9]{4})[.]([0-9]{2})[.]([0-9]{2})(?:-([1-9][0-9]*))?)"$', re.M
+    r'^version: "(v([0-9]{4})[.]([0-9]{2})[.]([0-9]{2})(?:[.-]([1-9][0-9]*))?)"$', re.M
 )
 
 
@@ -65,7 +65,7 @@ def replace_once(text: str, old: str, new: str, label: str) -> str:
 
 
 def bump_version(config: str, today: date) -> tuple[str, str]:
-    """Same scheme as the upstream updater: a new date, or -N on the same day."""
+    """Same scheme as the upstream updater: a new date, or .N on the same day."""
     matches = list(WRAPPER_VERSION.finditer(config))
     if len(matches) != 1:
         raise ValueError("Missing or invalid MCPHub App version")
@@ -74,7 +74,7 @@ def bump_version(config: str, today: date) -> tuple[str, str]:
     if today > current:
         version = f"v{today:%Y.%m.%d}"
     else:
-        version = f"v{current:%Y.%m.%d}-{int(match[5] or 0) + 1}"
+        version = f"v{current:%Y.%m.%d}.{int(match[5] or 0) + 1}"
     return config[:match.start(1)] + version + config[match.end(1):], version
 
 
@@ -94,7 +94,7 @@ def prepare(files: dict[str, str], openai: str, today: date) -> tuple[dict[str, 
 
     changelog = files["MCPHub/CHANGELOG.md"]
     header = "# Changelog\n\n"
-    if not re.match(r"^# Changelog\n\n## v[0-9]{4}[.][0-9]{2}[.][0-9]{2}(?:-[1-9][0-9]*)?\n", changelog):
+    if not re.match(r"^# Changelog\n\n## v[0-9]{4}[.][0-9]{2}[.][0-9]{2}(?:[.-][1-9][0-9]*)?\n", changelog):
         raise ValueError("Unexpected MCPHub source changelog header")
     config, version = bump_version(files["MCPHub/config.yaml"], today)
     entry = (
