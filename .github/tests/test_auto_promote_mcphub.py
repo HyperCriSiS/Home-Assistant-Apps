@@ -89,6 +89,14 @@ class ContentTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "App version"):
             mod.check_content(STABLE, same)
 
+    def test_same_day_dot_suffix_follows_legacy_dash_suffix(self):
+        # Home Assistant reads -N as a prerelease, so the legacy v2026.10.20-1 converts to .N.
+        dot = {name: text.replace("v2026.10.22", "v2026.10.20.2") for name, text in bumped().items()}
+        mod.check_content(STABLE, dot)
+        lower = {name: text.replace("v2026.10.20.2", "v2026.10.20.1") for name, text in dot.items()}
+        with self.assertRaisesRegex(ValueError, "App version"):
+            mod.check_content(dot, lower)
+
 
 class ReleaseTests(unittest.TestCase):
     def test_release_age_and_stability(self):

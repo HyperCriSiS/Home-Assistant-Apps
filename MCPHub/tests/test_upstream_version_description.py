@@ -46,7 +46,7 @@ class DescriptionUpdateTests(unittest.TestCase):
         parts = [int(part) for part in self.current_upstream.split(".")]
         self.target_upstream = f"{parts[0]}.{parts[1]}.{parts[2] + 1}"
 
-        match = re.fullmatch(r"v(\d{4}\.\d{2}\.\d{2})(?:-\d+)?", config["version"])
+        match = re.fullmatch(r"v(\d{4}\.\d{2}\.\d{2})(?:[.-]\d+)?", config["version"])
         self.assertIsNotNone(match, "Unexpected wrapper version in test fixture")
         self.test_date = date.fromisoformat(match.group(1).replace(".", "-")) + timedelta(days=1)
         self.target_wrapper = f"v{self.test_date:%Y.%m.%d}"
