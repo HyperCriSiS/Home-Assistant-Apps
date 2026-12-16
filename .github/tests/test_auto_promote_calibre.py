@@ -102,10 +102,14 @@ class ContentTests(unittest.TestCase):
 
     def test_next_version_is_today_or_a_same_day_suffix(self):
         self.assertEqual(mod.upstreams.next_version("v2026.11.01", "2026.11.09"), "v2026.11.09")
-        self.assertEqual(mod.upstreams.next_version("v2026.11.09", "2026.11.09"), "v2026.11.09-2")
-        self.assertEqual(mod.upstreams.next_version("v2026.11.09-2", "2026.11.09"), "v2026.11.09-3")
+        self.assertEqual(mod.upstreams.next_version("v2026.11.09", "2026.11.09"), "v2026.11.09.1")
+        self.assertEqual(mod.upstreams.next_version("v2026.11.09.1", "2026.11.09"), "v2026.11.09.2")
+        # A legacy -N, which Home Assistant reads as a prerelease, converts to .N.
+        self.assertEqual(mod.upstreams.next_version("v2026.11.09-2", "2026.11.09"), "v2026.11.09.3")
+        self.assertEqual(mod.upstreams.next_version("v2026.11.08.4", "2026.11.09"), "v2026.11.09")
         self.assertEqual(mod.upstreams.next_version("1.2.32", "2026.11.09"), "v2026.11.09")
         self.assertGreater(mod.as_tuple("v2026.11.09-2"), mod.as_tuple("v2026.11.09"))
+        self.assertGreater(mod.as_tuple("v2026.11.09.3"), mod.as_tuple("v2026.11.09-2"))
 
     def test_rejects_downgrade_and_unchanged_app_version(self):
         with self.assertRaises(ValueError):

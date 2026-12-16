@@ -39,8 +39,12 @@ Localized documentation (`DOCS.de.md`) is optional; when it exists, the English
   `Trilium v0.106.1 - ...` or `CWA 4.0.8 and Shelfmark 1.6.1 - ...`, so the
   store entry shows what is installed.
 - `version` is quoted. The repository scheme is CalVer `vYYYY.MM.DD`, with
-  `-N` for a second release on the same day; development stores add
-  `-dev.<n>`. An App that still uses another scheme documents the reason in its
+  `.N` for a second release on the same day; development stores add
+  `-dev.<n>`. Never `-N`: Home Assistant compares versions with
+  AwesomeVersion, which reads `-N` as a prerelease, so `v2026.12.14-1` does
+  not count as newer than `v2026.12.14` and no update is offered. The
+  automation still reads a legacy `-N` and converts it at the next release.
+  An App that still uses another scheme documents the reason in its
   README "Versioning" section and converts at its next release.
 - `url` points at `https://github.com/HyperCriSiS/Home-Assistant-Apps/tree/main/<folder>`.
 - `options` and `schema` list the same keys in the same order; related options

@@ -35,7 +35,7 @@ class ImageMetadataTest(unittest.TestCase):
             self.assertNotEqual(source, subprocess.check_output(command, cwd=root, text=True))
 
     def test_stable_and_generated_dev_versions_match_supervisor_tags(self):
-        for version in ('v2026.11.09', 'v2026.11.09-2', 'v2026.11.09-dev.162'):
+        for version in ('v2026.11.09', 'v2026.11.09-2', 'v2026.11.09.3', 'v2026.11.09.3-dev.7', 'v2026.11.09-dev.162'):
             text = f'name: Calibre\nversion: "{version}"\n'
             enabled = images.enable(text)
             self.assertEqual(images.read_version(enabled), version)

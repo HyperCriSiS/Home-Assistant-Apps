@@ -37,6 +37,9 @@ class PublicationTests(unittest.TestCase):
         original = path.read_text(encoding="utf-8")
         path.write_text(original.replace(self.version, self.version + "-dev.123"), encoding="utf-8")
         self.assertEqual(PUB.metadata(self.source)[0], self.version + "-dev.123")
+        for same_day in ("v2026.12.15.2", "v2026.12.15.2-dev.4", "v2026.12.12-1-dev.4"):
+            path.write_text(original.replace(self.version, same_day), encoding="utf-8")
+            self.assertEqual(PUB.metadata(self.source)[0], same_day)
         path.write_text(original.replace(PUB.IMAGE, "ghcr.io/other/image"), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "Unexpected MCPHub image"):
             PUB.metadata(self.source)
