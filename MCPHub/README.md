@@ -267,9 +267,11 @@ numeric suffix:
 
 ```text
 v2026.10.05
-v2026.10.05-1
-v2026.10.05-2
+v2026.10.05.1
+v2026.10.05.2
 ```
+
+Releases up to v2026.12.12-1 used a dash. Home Assistant reads a dash suffix as a prerelease and would not offer it as an update, so the next release converts it.
 
 Development-store builds keep the same release base and add a temporary
 `-dev.<build>` suffix.
