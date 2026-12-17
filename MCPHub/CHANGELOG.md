@@ -2,18 +2,6 @@
 
 ## v2026.12.17
 
-### Changed
-
-- Updated MCPHub from 1.3.14 to 1.3.15.
-
-## v2026.12.16
-
-### Changed
-
-- Updated MCPHub from 1.3.13 to 1.3.14.
-
-## v2026.12.13-1
-
 ### Added
 
 - New full access port `3002`, disabled by default: enter a host port for `3002/tcp` under **Network** to reach the whole MCPHub web interface and API with MCPHub's own sign-in, like a native MCPHub installation. The tunnel dashboard stays exclusive to the Home Assistant sidebar.
@@ -22,21 +10,11 @@
 
 ### Changed
 
-- New option `gateway_access` (`mcp_only` by default, or `client_sign_in`) replaces the development-only option `native_oauth`. `client_sign_in` serves exactly the routes `native_oauth` served. Testers of the development version who had `native_oauth` enabled select `client_sign_in` again.
-
-## v2026.12.13
-
-### Changed
-
-- Updated MCPHub from 1.3.12 to 1.3.13.
-
-## v2026.12.12-3
-
-### Changed
-
 - Updated MCPHub from 1.3.11 to 1.3.12.
-
-## v2026.12.12-2
+- Updated MCPHub from 1.3.12 to 1.3.13.
+- New option `gateway_access` (`mcp_only` by default, or `client_sign_in`) replaces the development-only option `native_oauth`. `client_sign_in` serves exactly the routes `native_oauth` served. Testers of the development version who had `native_oauth` enabled select `client_sign_in` again.
+- Updated MCPHub from 1.3.13 to 1.3.14.
+- Updated MCPHub from 1.3.14 to 1.3.15.
 
 ### Fixed
 
