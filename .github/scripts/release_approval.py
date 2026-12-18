@@ -159,9 +159,15 @@ def main() -> None:
     decision = decide(newest, pr, events, owner)
     if decision == "hold" and not any(label.get("name") == "hold" for label in pr.get("labels", [])):
         gh("pr", "edit", str(pr["number"]), "--repo", repository, "--add-label", "hold")
-    if decision == "hold" and needs_notice(newest, api(
-            f"repos/{repository}/issues/{pr['number']}/comments?per_page=100")):
-        notify(repository, app, pr, owner)
+    if decision == "hold":
+        try:
+            comments = json.loads(gh("api", "--paginate", "--slurp",
+                                     f"repos/{repository}/issues/{pr['number']}/comments"))
+            if needs_notice(newest, [comment for page in comments for comment in page]):
+                notify(repository, app, pr, owner)
+        except (subprocess.CalledProcessError, ValueError, KeyError) as error:
+            # The hold label is set; a failed notice must not hide the decision.
+            print(f"Could not notify the owner: {error}", file=sys.stderr)
     print(decision)
 
 

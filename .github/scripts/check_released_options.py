@@ -3,11 +3,12 @@
 
 Users keep released options in their Supervisor storage. An option that disappears
 from config.yaml silently falls back to its default after the update, so its old
-name must still appear in the App's start scripts (*.py or *.sh), where the
-migration reads it. Compares every */config.yaml with origin/main.
+name must still appear quoted in the App's start scripts (*.py or *.sh), where
+the migration reads it. Compares every */config.yaml with origin/main.
 """
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -16,6 +17,8 @@ import yaml
 
 
 def option_paths(schema: object, prefix: str = "") -> set[str]:
+    if isinstance(schema, list):
+        return option_paths(schema[0], prefix) if schema else set()
     if not isinstance(schema, dict):
         return set()
     paths = set()
@@ -39,7 +42,9 @@ def unmigrated(app: Path, released: dict, current: dict) -> list[str]:
                        for path in app.rglob("*") if path.suffix in (".py", ".sh")
                        and "tests" not in path.relative_to(app).parts)
     removed = option_paths(released) - option_paths(current)
-    return sorted(path for path in removed if path.rsplit(".", 1)[-1] not in scripts)
+    # The old name must appear as a quoted string, as the migration reads it.
+    return sorted(path for path in removed
+                  if not re.search(rf"""["']{re.escape(path.rsplit(".", 1)[-1])}["']""", scripts))
 
 
 def main() -> None:

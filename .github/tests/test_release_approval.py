@@ -4,6 +4,7 @@ import os
 import subprocess
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 path = Path(__file__).resolve().parents[1] / "scripts" / "release_approval.py"
@@ -60,6 +61,30 @@ class NoticeTests(unittest.TestCase):
         self.assertIn(mod.NOTICE_MARKER, body)
         self.assertIn("@owner", body)
         self.assertIn("validation was started", body)
+
+
+class MainTests(unittest.TestCase):
+    def test_a_failed_notice_still_prints_hold(self):
+        held = {"number": 7, "labels": [{"name": "hold"}],
+                "head": {"ref": "dev-mcphub", "repo": {"full_name": "o/r"}}}
+        def gh(*arguments):
+            if arguments[-1].endswith("/comments"):
+                raise subprocess.CalledProcessError(1, "gh")
+            return "[[]]" if arguments[0] == "api" else ""
+        saved = (mod.gh, mod.api, mod.newest_manual_commit, mod.last_released_head)
+        mod.gh, mod.api = gh, lambda endpoint: [held]
+        mod.newest_manual_commit = lambda app, released=None: NEWEST
+        mod.last_released_head = lambda repository, head: None
+        try:
+            with unittest.mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": "o/r",
+                                                       "GITHUB_REPOSITORY_OWNER": OWNER}), \
+                    unittest.mock.patch.object(mod.sys, "argv", ["x", "mcphub"]), \
+                    unittest.mock.patch.dict(mod.RELEASE_HEADS, {"mcphub": "dev-mcphub"}), \
+                    unittest.mock.patch("builtins.print") as printed:
+                mod.main()
+        finally:
+            mod.gh, mod.api, mod.newest_manual_commit, mod.last_released_head = saved
+        self.assertEqual(printed.call_args_list[-1].args, ("hold",))
 
 
 class DecideTests(unittest.TestCase):

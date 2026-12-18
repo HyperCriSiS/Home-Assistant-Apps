@@ -33,6 +33,16 @@ class UnmigratedTests(unittest.TestCase):
         app = self.app({"tests/test_x.py": "native_oauth", "DOCS.md": "native_oauth"})
         self.assertEqual(mod.unmigrated(app, RELEASED, CURRENT), ["remote_access.native_oauth"])
 
+    def test_an_unquoted_mention_is_no_migration(self):
+        app = self.app({"run.sh": "# native_oauth used to exist"})
+        self.assertEqual(mod.unmigrated(app, RELEASED, CURRENT), ["remote_access.native_oauth"])
+
+    def test_options_inside_lists_are_checked(self):
+        released = {"servers": [{"name": "str", "port": "port"}]}
+        app = self.app({"run.sh": "jq '.servers[].name'"})
+        self.assertEqual(mod.unmigrated(app, released, {"servers": [{"name": "str"}]}),
+                         ["servers.port"])
+
     def test_added_options_need_nothing(self):
         app = self.app({})
         self.assertEqual(mod.unmigrated(app, {}, CURRENT), [])
