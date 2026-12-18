@@ -54,9 +54,25 @@ def migrate_removed_options() -> None:
                 **home_assistant,
                 "home_assistant_mcp_server_name": HOME_ASSISTANT_MCP_DEFAULT_NAME,
             }
+        # native_oauth (v2026.12.12-1) became gateway_access: client_sign_in.
+        remote_access = cleaned.get("remote_access")
+        sign_in = False
+        if isinstance(remote_access, dict) and "native_oauth" in remote_access:
+            remote_access = dict(remote_access)
+            sign_in = (remote_access.pop("native_oauth") is True
+                       and "gateway_access" not in remote_access)
+            if sign_in:
+                remote_access["gateway_access"] = "client_sign_in"
+            cleaned["remote_access"] = remote_access
         if cleaned == options:
             return
         request("options", {"options": cleaned})
+        if sign_in:
+            # The Supervisor wrote this start's options.json before the migration.
+            current = json.loads(OPTIONS_FILE.read_text(encoding="utf-8"))
+            current.setdefault("remote_access", {})["gateway_access"] = "client_sign_in"
+            OPTIONS_FILE.write_text(json.dumps(current), encoding="utf-8")
+            print("[INFO] native_oauth was replaced by gateway_access: client_sign_in")
         print("[INFO] Migrated obsolete App options")
     except (OSError, ValueError, KeyError, TypeError):
         # Do not expose response bodies, which may contain credentials.

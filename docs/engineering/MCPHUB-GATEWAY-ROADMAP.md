@@ -81,8 +81,9 @@ it reads upstream release notes; the owner decides.
 1. **Option and port.** In `MCPHub/config.yaml` replace `native_oauth: false` /
    `native_oauth: bool?` with `gateway_access: mcp_only` /
    `gateway_access: list(mcp_only|client_sign_in)?`. An unset value means
-   `mcp_only`. `native_oauth` was never on main, so there is no migration; dev
-   testers pick level 2 again (changelog says so). Add `3002/tcp: null` to `ports`
+   `mcp_only`. `native_oauth` shipped on main in v2026.12.12-1, so
+   `prepare_config.py` migrates an enabled `native_oauth` to `client_sign_in`
+   at the first start. Add `3002/tcp: null` to `ports`
    with a `ports_description`; the description of 3001 stays as it is.
 2. **Template.** In `MCPHub/ingress.conf` keep the former `__NATIVE_OAUTH_*__`
    block as the level 2 block, renamed to `__GATEWAY_SIGN_IN_*__`. Add a
