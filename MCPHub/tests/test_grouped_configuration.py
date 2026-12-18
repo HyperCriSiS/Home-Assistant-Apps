@@ -82,6 +82,43 @@ class GroupedConfigurationTests(unittest.TestCase):
             "home_assistant_mcp_user_token": "keep",
         }}})
 
+    def migrate_remote_access(self, remote_access):
+        module = load_module("prepare_config")
+        opener = MagicMock()
+        responses = [{"result": "ok", "data": {"options": {"remote_access": remote_access}}},
+                     {"result": "ok"}]
+        with tempfile.TemporaryDirectory() as tmp:
+            options_file = Path(tmp) / "options.json"
+            options_file.write_text(json.dumps(
+                {"remote_access": {"external_url": "", "gateway_access": "mcp_only"}}))
+            real_load = json.load
+            with patch.dict(module.os.environ, {"SUPERVISOR_TOKEN": "test"}), \
+                    patch.object(module, "build_opener", return_value=opener), \
+                    patch.object(module, "OPTIONS_FILE", options_file), \
+                    patch.object(module.json, "load", side_effect=responses):
+                module.migrate_removed_options()
+            local = real_load(options_file.open())["remote_access"]["gateway_access"]
+        stored = (json.loads(opener.open.call_args_list[1].args[0].data)
+                  if opener.open.call_count > 1 else None)
+        return stored, local
+
+    def test_enabled_native_oauth_becomes_client_sign_in(self):
+        stored, local = self.migrate_remote_access({"external_url": "x", "native_oauth": True})
+        self.assertEqual(stored, {"options": {"remote_access": {
+            "external_url": "x", "gateway_access": "client_sign_in"}}})
+        self.assertEqual(local, "client_sign_in")
+
+    def test_disabled_native_oauth_is_only_removed(self):
+        stored, local = self.migrate_remote_access({"external_url": "x", "native_oauth": False})
+        self.assertEqual(stored, {"options": {"remote_access": {"external_url": "x"}}})
+        self.assertEqual(local, "mcp_only")
+
+    def test_explicit_gateway_access_wins_over_native_oauth(self):
+        stored, local = self.migrate_remote_access(
+            {"native_oauth": True, "gateway_access": "mcp_only"})
+        self.assertEqual(stored, {"options": {"remote_access": {"gateway_access": "mcp_only"}}})
+        self.assertEqual(local, "mcp_only")
+
     def test_migration_api_failure_does_not_prevent_startup(self):
         module = load_module("prepare_config")
         with patch.dict(module.os.environ, {"SUPERVISOR_TOKEN": "test"}), \
