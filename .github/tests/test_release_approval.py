@@ -24,6 +24,44 @@ def unlabeled(when, actor=OWNER, label="hold"):
     return {"event": "unlabeled", "created_at": when, "label": {"name": label}, "actor": {"login": actor}}
 
 
+def notice(when, login=mod.BOT, body=mod.NOTICE_MARKER):
+    return {"created_at": when, "user": {"login": login}, "body": body}
+
+
+class NoticeTests(unittest.TestCase):
+    def test_a_held_release_without_notice_notifies_the_owner(self):
+        self.assertTrue(mod.needs_notice(NEWEST, []))
+
+    def test_a_notice_after_the_newest_manual_commit_is_not_repeated(self):
+        self.assertFalse(mod.needs_notice(NEWEST, [notice(AFTER)]))
+
+    def test_a_manual_commit_after_the_notice_notifies_again(self):
+        self.assertTrue(mod.needs_notice(NEWEST, [notice(BEFORE)]))
+
+    def test_only_the_bot_notice_counts(self):
+        self.assertTrue(mod.needs_notice(NEWEST, [notice(AFTER, login=OWNER)]))
+        self.assertTrue(mod.needs_notice(NEWEST, [notice(AFTER, body="looks good")]))
+
+    def test_notice_starts_the_validation_and_mentions_the_owner(self):
+        calls = []
+        def run(arguments, **_):
+            calls.append(arguments)
+            return subprocess.CompletedProcess(arguments, 0)
+        original_run, original_gh = mod.subprocess.run, mod.gh
+        mod.subprocess.run, mod.gh = run, lambda *arguments: calls.append(arguments) or ""
+        try:
+            mod.notify("o/r", "mcphub", {"number": 7, "head": {"ref": "release/mcphub-candidate"}}, OWNER)
+        finally:
+            mod.subprocess.run, mod.gh = original_run, original_gh
+        self.assertEqual(calls[0], ("gh", "workflow", "run", "validate-mcphub.yml", "--repo", "o/r",
+                                    "--ref", "release/mcphub-candidate"))
+        self.assertEqual(calls[1][:3], ("pr", "comment", "7"))
+        body = calls[1][-1]
+        self.assertIn(mod.NOTICE_MARKER, body)
+        self.assertIn("@owner", body)
+        self.assertIn("validation was started", body)
+
+
 class DecideTests(unittest.TestCase):
     def test_bot_only_work_needs_no_approval(self):
         self.assertEqual(mod.decide(None, None, [], OWNER), "release")

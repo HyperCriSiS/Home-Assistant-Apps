@@ -28,6 +28,14 @@ from auto_promote_mcphub import git, release_baseline, timestamp  # noqa: E402
 BOT = "github-actions[bot]"
 BOT_EMAIL = "41898282+github-actions[bot]@users.noreply.github.com"
 RELEASE_HEADS = {"mcphub": "release/mcphub-candidate"}
+VALIDATE_WORKFLOWS = {
+    "mcphub": "validate-mcphub.yml",
+    "trilium": "validate.yml",
+    "calibre": "validate-calibre-aio.yml",
+    "inbox-zero": "validate-inbox-zero.yml",
+    "proton-bridge": "validate-proton-bridge.yml",
+}
+NOTICE_MARKER = "<!-- release-approval-notice -->"
 
 
 def gh(*arguments: str) -> str:
@@ -75,6 +83,43 @@ def decide(newest: float | None, pr: dict | None, events: list[dict], owner: str
     return "hold"
 
 
+def needs_notice(newest: float, comments: list[dict]) -> bool:
+    """True unless the owner was already told about the newest manual commit."""
+    return not any(
+        NOTICE_MARKER in (comment.get("body") or "")
+        and (comment.get("user") or {}).get("login") == BOT
+        and timestamp(comment["created_at"]) > newest
+        for comment in comments
+    )
+
+
+def notify(repository: str, app: str, pr: dict, owner: str) -> None:
+    """Tell the owner that the release waits for them, and start its checks.
+
+    Checks on a pull request opened with the workflow token wait for an approval
+    in the Actions tab, so the validation is started directly on the PR head.
+    """
+    head = pr["head"]["ref"]
+    workflow = VALIDATE_WORKFLOWS.get(app)
+    started = False
+    if workflow:
+        started = subprocess.run(
+            ("gh", "workflow", "run", workflow, "--repo", repository, "--ref", head),
+            check=False, capture_output=True,
+        ).returncode == 0
+    checks = ("The validation was started on this branch and reports its result here."
+              if started else "Start the validation of this branch by hand.")
+    body = (
+        f"{NOTICE_MARKER}\n@{owner} This release contains manual changes from `dev-{app}` "
+        "and waits for your approval.\n\n"
+        f"1. Wait for green checks. {checks}\n"
+        "2. Test the changed features on your Home Assistant (`dev-store`).\n"
+        "3. Remove the label `hold` to approve. The automation then releases it.\n\n"
+        "A later manual change needs a new approval."
+    )
+    gh("pr", "comment", str(pr["number"]), "--repo", repository, "--body", body)
+
+
 def last_released_head(repository: str, head: str) -> str | None:
     """Head commit of the newest merged release PR from `head`, if git can read it."""
     merged = [
@@ -114,6 +159,9 @@ def main() -> None:
     decision = decide(newest, pr, events, owner)
     if decision == "hold" and not any(label.get("name") == "hold" for label in pr.get("labels", [])):
         gh("pr", "edit", str(pr["number"]), "--repo", repository, "--add-label", "hold")
+    if decision == "hold" and needs_notice(newest, api(
+            f"repos/{repository}/issues/{pr['number']}/comments?per_page=100")):
+        notify(repository, app, pr, owner)
     print(decision)
 
 
