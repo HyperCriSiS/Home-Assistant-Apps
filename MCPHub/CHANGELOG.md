@@ -22,7 +22,7 @@
 
 ### Changed
 
-- New option `gateway_access` (`mcp_only` by default, or `client_sign_in`) replaces the development-only option `native_oauth`. `client_sign_in` serves exactly the routes `native_oauth` served. Testers of the development version who had `native_oauth` enabled select `client_sign_in` again.
+- New option `gateway_access` (`mcp_only` by default, or `client_sign_in`) replaces the option `native_oauth`. `client_sign_in` serves exactly the routes `native_oauth` served. An enabled `native_oauth` is switched to `client_sign_in` automatically at the first start, so connected MCP clients stay signed in.
 
 ## v2026.12.13
 
