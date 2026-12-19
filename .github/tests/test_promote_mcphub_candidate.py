@@ -25,6 +25,7 @@ class CandidateTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(tmp.cleanup)
         self.origin, self.work = Path(tmp.name, "origin.git"), Path(tmp.name, "work")
+        self.output = Path(tmp.name, "output")
         self.work.mkdir()
         subprocess.run(["git", "init", "-q", "--bare", str(self.origin)], check=True)
         self.git("init", "-q", "-b", "main")
@@ -61,8 +62,16 @@ class CandidateTests(unittest.TestCase):
         script = script.replace(REMOTE, self.origin.as_posix())
         self.git("switch", "-q", "dev-mcphub")
         subprocess.run([shutil.which("bash"), "-e", "-c", script], cwd=self.work, check=True,
-                       capture_output=True, env={**os.environ, "GH_TOKEN": "t", "GITHUB_REPOSITORY": "o/r"})
+                       capture_output=True, env={
+                           **os.environ, "GH_TOKEN": "t", "GITHUB_REPOSITORY": "o/r",
+                           "GITHUB_OUTPUT": self.output.as_posix()})
         return self.head()
+
+    def pushed(self):
+        """Whether the last promotion asks for a validation of a new head."""
+        text = self.output.read_text() if self.output.exists() else ""
+        self.output.unlink(missing_ok=True)
+        return text == "pushed=true\n"
 
     def head(self):
         return self.git("ls-remote", "origin", f"refs/heads/{CANDIDATE}").split("\t")[0]
@@ -72,6 +81,7 @@ class CandidateTests(unittest.TestCase):
 
     def test_creates_the_candidate(self):
         self.assertEqual(self.changelog(self.promote()), "update 1\ndrafted")
+        self.assertTrue(self.pushed())
 
     def test_refreshes_an_outdated_candidate(self):
         first = self.promote()
@@ -79,6 +89,7 @@ class CandidateTests(unittest.TestCase):
         second = self.promote()
         self.assertNotEqual(first, second)
         self.assertEqual(self.changelog(second), "update 2\ndrafted")
+        self.assertTrue(self.output.read_text().endswith("pushed=true\n"))
 
     def test_keeps_an_edited_candidate_that_contains_dev(self):
         self.promote()
@@ -86,7 +97,9 @@ class CandidateTests(unittest.TestCase):
         self.commit("edited by hand")
         self.git("push", "-q", "origin", CANDIDATE)
         edited = self.head()
+        self.pushed()
         self.assertEqual(self.promote(), edited)
+        self.assertFalse(self.pushed())
 
 
 if __name__ == "__main__":

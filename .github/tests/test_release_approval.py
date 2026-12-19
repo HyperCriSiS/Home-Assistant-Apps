@@ -1,5 +1,6 @@
 """The owner approval that release_approval.py demands before manual work reaches main."""
 import importlib.util
+import json
 import os
 import subprocess
 import tempfile
@@ -23,53 +24,6 @@ def pr(*labels):
 
 def unlabeled(when, actor=OWNER, label="hold"):
     return {"event": "unlabeled", "created_at": when, "label": {"name": label}, "actor": {"login": actor}}
-
-
-class StartValidationTests(unittest.TestCase):
-    def started(self, *events):
-        held = {"head": {"ref": "release/mcphub-candidate", "sha": "abc"}}
-        runs = {"workflow_runs": [{"event": event} for event in events]}
-        with unittest.mock.patch.object(mod, "api", return_value=runs) as api, \
-                unittest.mock.patch.object(mod, "gh") as gh:
-            mod.start_validation("o/r", "mcphub", held)
-        self.assertIn("validate-mcphub.yml/runs?head_sha=abc", api.call_args.args[0])
-        return [call.args for call in gh.call_args_list]
-
-    def test_an_unvalidated_head_is_validated_on_the_release_branch(self):
-        self.assertEqual(self.started(), [("workflow", "run", "validate-mcphub.yml", "--repo", "o/r",
-                                           "--ref", "release/mcphub-candidate")])
-
-    def test_a_pull_request_run_that_waits_for_approval_does_not_count(self):
-        self.assertEqual(len(self.started("pull_request")), 1)
-
-    def test_a_validated_head_is_not_validated_again(self):
-        self.assertEqual(self.started("workflow_dispatch"), [])
-        self.assertEqual(self.started("push", "pull_request"), [])
-
-
-class MainTests(unittest.TestCase):
-    def test_a_failed_validation_start_still_prints_hold(self):
-        held = {"number": 7, "labels": [{"name": "hold"}],
-                "head": {"ref": "dev-mcphub", "sha": "abc", "repo": {"full_name": "o/r"}}}
-        def gh(*arguments):
-            if arguments[0] == "workflow":
-                raise subprocess.CalledProcessError(1, "gh")
-            return "[[]]" if arguments[0] == "api" else ""
-        saved = (mod.gh, mod.api, mod.newest_manual_commit, mod.last_released_head)
-        mod.gh = gh
-        mod.api = lambda endpoint: {"workflow_runs": []} if "/runs?" in endpoint else [held]
-        mod.newest_manual_commit = lambda app, released=None: NEWEST
-        mod.last_released_head = lambda repository, head: None
-        try:
-            with unittest.mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": "o/r",
-                                                       "GITHUB_REPOSITORY_OWNER": OWNER}), \
-                    unittest.mock.patch.object(mod.sys, "argv", ["x", "mcphub"]), \
-                    unittest.mock.patch.dict(mod.RELEASE_HEADS, {"mcphub": "dev-mcphub"}), \
-                    unittest.mock.patch("builtins.print") as printed:
-                mod.main()
-        finally:
-            mod.gh, mod.api, mod.newest_manual_commit, mod.last_released_head = saved
-        self.assertEqual(printed.call_args_list[-1].args, ("hold",))
 
 
 class DecideTests(unittest.TestCase):
@@ -179,6 +133,37 @@ class ManualCommitTests(unittest.TestCase):
         self.write("version", "3\n")
         self.commit("chore: update Trilium (#5)", bot=True, when=1_700_000_400)
         self.assertIsNone(mod.newest_manual_commit("trilium"))
+
+    def decision(self, head, labels=()):
+        """main() for a release PR with this head, approved after every commit."""
+        release_pr = {**pr(*labels), "head": {"ref": "release/mcphub-candidate", "sha": head,
+                                             "repo": {"full_name": "o/r"}}}
+        approval = [[unlabeled("2027-01-15T09:00:00Z")]]
+        self.git("update-ref", "refs/heads/dev-mcphub", "dev-trilium")
+        env = {"GITHUB_REPOSITORY": "o/r", "GITHUB_REPOSITORY_OWNER": OWNER}
+        patch = unittest.mock.patch
+        with patch.dict(os.environ, env), patch.object(mod.sys, "argv", ["x", "mcphub"]), \
+                patch.object(mod, "api", lambda endpoint: [release_pr] if "state=open" in endpoint else []), \
+                patch.object(mod, "gh", return_value=json.dumps(approval)) as gh, \
+                patch("builtins.print") as printed:
+            mod.main()
+        labelled = any(call.args[:2] == ("pr", "edit") for call in gh.call_args_list)
+        self.assertEqual(printed.call_count, 1)
+        return printed.call_args.args[0], labelled
+
+    def test_an_approval_never_covers_manual_work_missing_from_the_pr(self):
+        self.write("feature", "seen\n")
+        self.commit("feat: seen (#2)", bot=False, when=1_700_000_200)
+        head = self.git("rev-parse", "HEAD")
+        self.assertEqual(self.decision(head), ("release", False))
+        self.write("version", "2\n")
+        self.commit("chore: bot update (#3)", bot=True, when=1_700_000_300)
+        self.assertEqual(self.decision(head), ("release", False))
+        self.write("feature", "unseen\n")
+        self.commit("feat: unseen (#4)", bot=False, when=1_700_000_400)
+        self.assertEqual(self.decision(head), ("prepare", True))
+        self.assertEqual(self.decision(head, ["hold"]), ("prepare", False))
+        self.assertEqual(self.decision(self.git("rev-parse", "HEAD")), ("release", False))
 
 
 if __name__ == "__main__":
