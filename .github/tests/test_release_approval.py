@@ -25,54 +25,39 @@ def unlabeled(when, actor=OWNER, label="hold"):
     return {"event": "unlabeled", "created_at": when, "label": {"name": label}, "actor": {"login": actor}}
 
 
-def notice(when, login=mod.BOT, body=mod.NOTICE_MARKER):
-    return {"created_at": when, "user": {"login": login}, "body": body}
+class StartValidationTests(unittest.TestCase):
+    def started(self, *events):
+        held = {"head": {"ref": "release/mcphub-candidate", "sha": "abc"}}
+        runs = {"workflow_runs": [{"event": event} for event in events]}
+        with unittest.mock.patch.object(mod, "api", return_value=runs) as api, \
+                unittest.mock.patch.object(mod, "gh") as gh:
+            mod.start_validation("o/r", "mcphub", held)
+        self.assertIn("validate-mcphub.yml/runs?head_sha=abc", api.call_args.args[0])
+        return [call.args for call in gh.call_args_list]
 
+    def test_an_unvalidated_head_is_validated_on_the_release_branch(self):
+        self.assertEqual(self.started(), [("workflow", "run", "validate-mcphub.yml", "--repo", "o/r",
+                                           "--ref", "release/mcphub-candidate")])
 
-class NoticeTests(unittest.TestCase):
-    def test_a_held_release_without_notice_notifies_the_owner(self):
-        self.assertTrue(mod.needs_notice(NEWEST, []))
+    def test_a_pull_request_run_that_waits_for_approval_does_not_count(self):
+        self.assertEqual(len(self.started("pull_request")), 1)
 
-    def test_a_notice_after_the_newest_manual_commit_is_not_repeated(self):
-        self.assertFalse(mod.needs_notice(NEWEST, [notice(AFTER)]))
-
-    def test_a_manual_commit_after_the_notice_notifies_again(self):
-        self.assertTrue(mod.needs_notice(NEWEST, [notice(BEFORE)]))
-
-    def test_only_the_bot_notice_counts(self):
-        self.assertTrue(mod.needs_notice(NEWEST, [notice(AFTER, login=OWNER)]))
-        self.assertTrue(mod.needs_notice(NEWEST, [notice(AFTER, body="looks good")]))
-
-    def test_notice_starts_the_validation_and_mentions_the_owner(self):
-        calls = []
-        def run(arguments, **_):
-            calls.append(arguments)
-            return subprocess.CompletedProcess(arguments, 0)
-        original_run, original_gh = mod.subprocess.run, mod.gh
-        mod.subprocess.run, mod.gh = run, lambda *arguments: calls.append(arguments) or ""
-        try:
-            mod.notify("o/r", "mcphub", {"number": 7, "head": {"ref": "release/mcphub-candidate"}}, OWNER)
-        finally:
-            mod.subprocess.run, mod.gh = original_run, original_gh
-        self.assertEqual(calls[0], ("gh", "workflow", "run", "validate-mcphub.yml", "--repo", "o/r",
-                                    "--ref", "release/mcphub-candidate"))
-        self.assertEqual(calls[1][:3], ("pr", "comment", "7"))
-        body = calls[1][-1]
-        self.assertIn(mod.NOTICE_MARKER, body)
-        self.assertIn("@owner", body)
-        self.assertIn("validation was started", body)
+    def test_a_validated_head_is_not_validated_again(self):
+        self.assertEqual(self.started("workflow_dispatch"), [])
+        self.assertEqual(self.started("push", "pull_request"), [])
 
 
 class MainTests(unittest.TestCase):
-    def test_a_failed_notice_still_prints_hold(self):
+    def test_a_failed_validation_start_still_prints_hold(self):
         held = {"number": 7, "labels": [{"name": "hold"}],
-                "head": {"ref": "dev-mcphub", "repo": {"full_name": "o/r"}}}
+                "head": {"ref": "dev-mcphub", "sha": "abc", "repo": {"full_name": "o/r"}}}
         def gh(*arguments):
-            if arguments[-1].endswith("/comments"):
+            if arguments[0] == "workflow":
                 raise subprocess.CalledProcessError(1, "gh")
             return "[[]]" if arguments[0] == "api" else ""
         saved = (mod.gh, mod.api, mod.newest_manual_commit, mod.last_released_head)
-        mod.gh, mod.api = gh, lambda endpoint: [held]
+        mod.gh = gh
+        mod.api = lambda endpoint: {"workflow_runs": []} if "/runs?" in endpoint else [held]
         mod.newest_manual_commit = lambda app, released=None: NEWEST
         mod.last_released_head = lambda repository, head: None
         try:

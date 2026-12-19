@@ -35,7 +35,6 @@ VALIDATE_WORKFLOWS = {
     "inbox-zero": "validate-inbox-zero.yml",
     "proton-bridge": "validate-proton-bridge.yml",
 }
-NOTICE_MARKER = "<!-- release-approval-notice -->"
 
 
 def gh(*arguments: str) -> str:
@@ -83,41 +82,17 @@ def decide(newest: float | None, pr: dict | None, events: list[dict], owner: str
     return "hold"
 
 
-def needs_notice(newest: float, comments: list[dict]) -> bool:
-    """True unless the owner was already told about the newest manual commit."""
-    return not any(
-        NOTICE_MARKER in (comment.get("body") or "")
-        and (comment.get("user") or {}).get("login") == BOT
-        and timestamp(comment["created_at"]) > newest
-        for comment in comments
-    )
-
-
-def notify(repository: str, app: str, pr: dict, owner: str) -> None:
-    """Tell the owner that the release waits for them, and start its checks.
+def start_validation(repository: str, app: str, pr: dict) -> None:
+    """Validate the release PR's exact head unless a run for it exists.
 
     Checks on a pull request opened with the workflow token wait for an approval
-    in the Actions tab, so the validation is started directly on the PR head.
+    in the Actions tab, so only push and dispatch runs count, as in promote.yml.
     """
-    head = pr["head"]["ref"]
-    workflow = VALIDATE_WORKFLOWS.get(app)
-    started = False
-    if workflow:
-        started = subprocess.run(
-            ("gh", "workflow", "run", workflow, "--repo", repository, "--ref", head),
-            check=False, capture_output=True,
-        ).returncode == 0
-    checks = ("The validation was started on this branch and reports its result here."
-              if started else "Start the validation of this branch by hand.")
-    body = (
-        f"{NOTICE_MARKER}\n@{owner} This release contains manual changes from `dev-{app}` "
-        "and waits for your approval.\n\n"
-        f"1. Wait for green checks. {checks}\n"
-        "2. Test the changed features on your Home Assistant (`dev-store`).\n"
-        "3. Remove the label `hold` to approve. The automation then releases it.\n\n"
-        "A later manual change needs a new approval."
-    )
-    gh("pr", "comment", str(pr["number"]), "--repo", repository, "--body", body)
+    head, workflow = pr["head"], VALIDATE_WORKFLOWS[app]
+    runs = api(f"repos/{repository}/actions/workflows/{workflow}/runs"
+               f"?head_sha={head['sha']}&per_page=100")["workflow_runs"]
+    if not any(run["event"] in ("push", "workflow_dispatch") for run in runs):
+        gh("workflow", "run", workflow, "--repo", repository, "--ref", head["ref"])
 
 
 def last_released_head(repository: str, head: str) -> str | None:
@@ -161,13 +136,10 @@ def main() -> None:
         gh("pr", "edit", str(pr["number"]), "--repo", repository, "--add-label", "hold")
     if decision == "hold":
         try:
-            comments = json.loads(gh("api", "--paginate", "--slurp",
-                                     f"repos/{repository}/issues/{pr['number']}/comments"))
-            if needs_notice(newest, [comment for page in comments for comment in page]):
-                notify(repository, app, pr, owner)
+            start_validation(repository, app, pr)
         except (subprocess.CalledProcessError, ValueError, KeyError) as error:
-            # The hold label is set; a failed notice must not hide the decision.
-            print(f"Could not notify the owner: {error}", file=sys.stderr)
+            # The hold label is set; a failed start must not hide the decision.
+            print(f"Could not start the validation: {error}", file=sys.stderr)
     print(decision)
 
 
