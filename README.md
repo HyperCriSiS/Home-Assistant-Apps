@@ -38,6 +38,7 @@ All Apps run on amd64 and aarch64.
 | <img src="MCPHub/icon.png" alt="" width="48"> | **MCPHub** | Central management for local and remote Model Context Protocol servers | ✅ Stable | [README](MCPHub/README.md) · [Documentation](MCPHub/DOCS.md) |
 | <img src="TriliumNext%20Notes/icon.png" alt="" width="48"> | **Trilium Notes** | Self-hosted hierarchical notes and personal knowledge base | ✅ Stable | [README](TriliumNext%20Notes/README.md) |
 | <img src="Calibre%20AIO/icon.png" alt="" width="48"> | **Calibre AIO** | Shelfmark book discovery/downloads and Calibre-Web Automated library in one interface | ✅ Stable | [README](Calibre%20AIO/README.md) · [Documentation](Calibre%20AIO/DOCS.md) |
+| <img src="Proton%20Bridge/icon.png" alt="" width="48"> | **Proton Bridge** | Proton Mail over IMAP and SMTP for email clients and Home Assistant | ✅ Stable | [README](Proton%20Bridge/README.md) · [Documentation](Proton%20Bridge/DOCS.md) |
 | <img src="Inbox%20Zero/icon.png" alt="" width="48"> | **Inbox Zero** | AI email assistant for IMAP, Gmail and Outlook with bundled PostgreSQL and Redis | ✅ Stable | [README](Inbox%20Zero/README.md) · [Documentation](Inbox%20Zero/DOCS.md) |
 
 &nbsp;
@@ -99,6 +100,23 @@ See [Calibre AIO/README.md](Calibre%20AIO/README.md) for installation and [Calib
 
 &nbsp;
 
+### <img src="Proton%20Bridge/icon.png" alt="Proton Bridge" width="28" align="absmiddle"> Proton Bridge
+
+**Proton Bridge** runs [Proton Mail Bridge](https://proton.me/mail/bridge) as a Home Assistant App.
+
+✨ **Highlights:**
+
+- Proton Mail over IMAP and SMTP for email clients in your network and for Home Assistant
+- Sign-in with two-factor code and human verification in a sidebar page
+- Several accounts, combined or split address mode, synchronization progress
+- SSL only; the mailbox password is masked and can be copied without showing it
+- Account sessions in backups, the message store left out and downloaded again after a restore
+- Requires a paid Proton Mail plan
+
+See [Proton Bridge/README.md](Proton%20Bridge/README.md) for installation and [Proton Bridge/DOCS.md](Proton%20Bridge/DOCS.md) for connection settings, network, and backups.
+
+&nbsp;
+
 ### <img src="Inbox%20Zero/icon.png" alt="Inbox Zero" width="28" align="absmiddle"> Inbox Zero
 
 **Inbox Zero** runs the [Inbox Zero fork with IMAP/SMTP and CalDAV support](https://github.com/HyperCriSiS/inbox-zero) as a Home Assistant App.
@@ -136,7 +154,7 @@ Home Assistant displays it as **HyperCriSiS Apps (Dev)**.
 
 For Home Assistant App integration issues, configuration problems, or packaging bugs, open an issue in this repository.
 
-For application-specific bugs in Trilium, MCPHub, Shelfmark or Calibre-Web Automated itself, use the corresponding upstream project where appropriate.
+For application-specific bugs in Trilium, MCPHub, Shelfmark, Calibre-Web Automated or Proton Mail Bridge itself, use the corresponding upstream project where appropriate.
 
 &nbsp;
 

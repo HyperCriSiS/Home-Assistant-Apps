@@ -65,8 +65,8 @@ jobs:
             --base dev-proton-bridge \
             --head "${branch}" \
             --state open \
-            --json number \
-            --jq '.[0].number // empty')"
+            --json number,isCrossRepository \
+            --jq '[.[] | select(.isCrossRepository == false)][0].number // empty')"
           {
             echo "branch=${branch}"
             echo "number=${number}"

@@ -45,7 +45,7 @@ def bump_wrapper_version(today: date) -> tuple[str, str]:
     text = path.read_text(encoding="utf-8")
     pattern = (
         r'^version:\s*"?(v(\d{4})\.(\d{2})\.(\d{2})'
-        r'(?:-([1-9]\d*))?)"?\s*$'
+        r'(?:[.-]([1-9]\d*))?)"?\s*$'
     )
     match = re.search(pattern, text, re.MULTILINE)
     if not match:
@@ -62,7 +62,7 @@ def bump_wrapper_version(today: date) -> tuple[str, str]:
     if today > current_date:
         new = f"v{today:%Y.%m.%d}"
     else:
-        new = f"v{current_date:%Y.%m.%d}-{suffix + 1}"
+        new = f"v{current_date:%Y.%m.%d}.{suffix + 1}"
 
     updated = text[: match.start(1)] + new + text[match.end(1) :]
     path.write_text(updated, encoding="utf-8")

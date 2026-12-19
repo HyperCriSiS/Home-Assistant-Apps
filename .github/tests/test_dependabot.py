@@ -1,25 +1,31 @@
 """Guards of the Dependabot configuration."""
-import subprocess
 import unittest
 from pathlib import Path
 
 import yaml
 
-CONFIG = Path(__file__).resolve().parents[1] / "dependabot.yml"
+ROOT = Path(__file__).resolve().parents[2]
 
 
 class DependabotTests(unittest.TestCase):
-    def test_every_update_branch_name_is_a_valid_git_ref(self):
-        # Dependabot joins the parts with the separator; a path part that starts
-        # with a dot (".github") makes the ref invalid and the pull request fails.
-        for update in yaml.safe_load(CONFIG.read_text(encoding="utf-8"))["updates"]:
-            separator = update.get("pull-request-branch-name", {}).get("separator", "/")
-            directory = update["directory"].strip("/").replace(" ", "-").replace("/", separator)
-            parts = ["dependabot", update["package-ecosystem"], update.get("target-branch", ""),
-                     directory, "package-1.0.0"]
-            ref = "refs/heads/" + separator.join(part for part in parts if part)
-            result = subprocess.run(["git", "check-ref-format", ref], check=False)
-            self.assertEqual(result.returncode, 0, ref)
+    def test_package_updates_stay_outside_the_github_folder(self):
+        # Dependabot may write under .github/ only for GitHub Actions; any other
+        # ecosystem there fails every run with HTTP 400 and never opens a PR.
+        config = yaml.safe_load((ROOT / ".github/dependabot.yml").read_text(encoding="utf-8"))
+        for update in config["updates"]:
+            directory = update["directory"]
+            if update["package-ecosystem"] != "github-actions":
+                self.assertFalse(directory.strip("/").startswith(".github"), directory)
+                self.assertTrue((ROOT / directory.strip("/")).is_dir(), directory)
+
+    def test_dev_branch_updates_touch_only_their_app_folder(self):
+        # The automated releases accept only App changes on dev-<app>; shared
+        # files there would block every upstream update until a manual release.
+        config = yaml.safe_load((ROOT / ".github/dependabot.yml").read_text(encoding="utf-8"))
+        for update in config["updates"]:
+            if update.get("target-branch", "main").startswith("dev-"):
+                folder = ROOT / update["directory"].strip("/")
+                self.assertTrue((folder / "config.yaml").is_file(), update["directory"])
 
 
 if __name__ == "__main__":
