@@ -9,7 +9,8 @@ needs a new approval; later bot updates do not.
 
 Prints one word for repair-app-updates.yml:
   release  nothing needs approval, or the owner approved: hand the release to the agent
-  prepare  no release PR yet: the agent opens it with hold and stops
+  prepare  no release PR yet, or it lacks manual work from dev-<app>, so an
+           approval cannot cover it: the agent opens or refreshes it with hold
   hold     the release PR waits for the owner; this script labels it hold
 
 Invoked only by the trusted main-branch workflow.
@@ -38,21 +39,21 @@ def api(endpoint: str):
     return json.loads(gh("api", endpoint))
 
 
-def newest_manual_commit(app: str, released: str | None = None) -> float | None:
+def newest_manual_commit(app: str, *seen: str | None) -> float | None:
     """Committer time of the newest unreleased dev-<app> commit that is not a bot commit.
 
     Releases are squash merges, so released dev commits never become ancestors
     of main; release_baseline() finds where everything was released. Merge
     commits are main syncs. Manual work reaches dev-<app> as a squash merge, so
-    its committer date is the time it reached the branch. `released` is the head
-    of the last merged release PR: a bot update between that release and the
-    next main sync keeps release_baseline() before it, so it is excluded too.
+    its committer date is the time it reached the branch. Commits in `seen` are
+    excluded. The head of the last merged release PR belongs there: a bot update
+    between that release and the next main sync keeps release_baseline() before it.
     """
     dev = f"dev-{app}"
     git("fetch", "--no-tags", "origin", "main", dev)
     main_sha, dev_sha = git("rev-parse", "origin/main"), git("rev-parse", f"origin/{dev}")
     baseline = release_baseline(main_sha, dev_sha, f"Merge remote-tracking branch 'origin/main' into {dev}")
-    excluded = [f"^{baseline}", f"^{main_sha}"] + ([f"^{released}"] if released else [])
+    excluded = [f"^{baseline}", f"^{main_sha}"] + [f"^{sha}" for sha in seen if sha]
     log = git("log", "--no-merges", "--format=%ae %ct", dev_sha, *excluded)
     times = [float(line.split()[1]) for line in log.splitlines() if line.split()[0] != BOT_EMAIL]
     return max(times, default=None)
@@ -97,7 +98,8 @@ def main() -> None:
     app = sys.argv[1]
     repository, owner = os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_REPOSITORY_OWNER"]
     head = RELEASE_HEADS.get(app, f"dev-{app}")
-    newest = newest_manual_commit(app, last_released_head(repository, head))
+    released = last_released_head(repository, head)
+    newest = newest_manual_commit(app, released)
     prs = [
         pr for pr in api(f"repos/{repository}/pulls?state=open&base=main&per_page=100")
         if (pr.get("head") or {}).get("ref") == head
@@ -112,8 +114,12 @@ def main() -> None:
                                f"repos/{repository}/issues/{pr['number']}/events"))
         events = [event for page in events for event in page]
     decision = decide(newest, pr, events, owner)
-    if decision == "hold" and not any(label.get("name") == "hold" for label in pr.get("labels", [])):
-        gh("pr", "edit", str(pr["number"]), "--repo", repository, "--add-label", "hold")
+    if pr is not None and newest is not None:
+        git("fetch", "--no-tags", "origin", pr["head"]["sha"])
+        if newest_manual_commit(app, released, pr["head"]["sha"]) is not None:
+            decision = "prepare"  # the owner has not seen this work in the PR
+        if decision != "release" and not any(label.get("name") == "hold" for label in pr.get("labels", [])):
+            gh("pr", "edit", str(pr["number"]), "--repo", repository, "--add-label", "hold")
     print(decision)
 
 
