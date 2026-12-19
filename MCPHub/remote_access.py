@@ -21,6 +21,8 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 SUPERVISOR = 'http://supervisor'
 GATEWAY_PORT = '3001/tcp'
 GATEWAY_MARKER = ('X-MCPHub-Gateway', 'mcp-only')
+# Cloudflare answers Python's default User-Agent with 403 (error 1010).
+USER_AGENT = 'MCPHub-HealthCheck/1.0'
 APP_CACHE_SECONDS = 30
 MY_HA_APP = 'https://my.home-assistant.io/redirect/supervisor_addon/?addon='
 
@@ -121,7 +123,7 @@ def check_external(url, timeout=6):
     Only a 401 that carries this gateway's marker header proves that the
     address reaches MCPHub's MCP gateway, end to end through any tunnel.
     """
-    request = Request(url + '/mcp', headers={'Cache-Control': 'no-store'})
+    request = Request(url + '/mcp', headers={'Cache-Control': 'no-store', 'User-Agent': USER_AGENT})
     try:
         with build_opener(_NoRedirect()).open(request, timeout=timeout) as response:
             status, headers = response.status, response.headers

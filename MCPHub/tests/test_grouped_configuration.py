@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import io
 import json
 import tempfile
 import unittest
@@ -17,7 +18,7 @@ GROUPS = {
     "openai": (
         "tunnel_enabled", "openai_runtime_api_key", "tunnel_id", "tunnel_mcp_path",
     ),
-    "remote_access": ("external_url", "native_oauth"),
+    "remote_access": ("external_url", "gateway_access"),
     "home_assistant": (
         "home_assistant_mcp_enabled", "home_assistant_mcp_server_name",
         "home_assistant_mcp_auth_mode", "home_assistant_mcp_user_token",
@@ -81,6 +82,67 @@ class GroupedConfigurationTests(unittest.TestCase):
             "home_assistant_mcp_server_name": "HomeAssistant MCP (official)",
             "home_assistant_mcp_user_token": "keep",
         }}})
+
+    def migrate_remote_access(self, saved):
+        """Start twice against a Supervisor stand-in; return its saved options and options.json.
+
+        Like the real Supervisor it merges the config.yaml defaults into the
+        reported options and drops options that the schema does not know.
+        """
+        module = load_module("prepare_config")
+        config = yaml.safe_load((ADDON / "config.yaml").read_text(encoding="utf-8"))
+        defaults = config["options"]["remote_access"]
+        schema = config["schema"]["remote_access"]
+
+        def known(options):
+            return {key: value for key, value in options.items() if key in schema}
+
+        def respond(request, timeout):
+            nonlocal saved
+            if request.full_url.endswith("/options"):
+                saved = known(json.loads(request.data)["options"]["remote_access"])
+                body = {"result": "ok"}
+            else:
+                body = {"result": "ok", "data": {"options": {
+                    "remote_access": {**defaults, **saved}}}}
+            return io.BytesIO(json.dumps(body).encode())
+
+        opener = MagicMock()
+        opener.open.side_effect = respond
+        results = []
+        with tempfile.TemporaryDirectory() as tmp:
+            options_file = Path(tmp) / "options.json"
+            with patch.dict(module.os.environ, {"SUPERVISOR_TOKEN": "test"}), \
+                    patch.object(module, "build_opener", return_value=opener), \
+                    patch.object(module, "OPTIONS_FILE", options_file):
+                for _ in range(2):
+                    options_file.write_text(json.dumps(
+                        {"remote_access": known({**defaults, **saved})}))
+                    module.migrate_removed_options()
+                    results.append((saved, json.loads(options_file.read_text())["remote_access"]))
+        self.assertEqual(results[0], results[1], "a restart changed the migrated options")
+        return results[0]
+
+    def test_enabled_native_oauth_becomes_client_sign_in(self):
+        expected = {"external_url": "https://x", "gateway_access": "client_sign_in"}
+        saved, local = self.migrate_remote_access(
+            {"external_url": "https://x", "native_oauth": True})
+        self.assertEqual(saved, expected)
+        self.assertEqual(local, expected)
+
+    def test_disabled_native_oauth_stays_mcp_only(self):
+        saved, local = self.migrate_remote_access({"external_url": "x", "native_oauth": False})
+        self.assertNotIn("native_oauth", saved)
+        self.assertEqual(local, {"external_url": "x", "gateway_access": "mcp_only"})
+
+    def test_options_without_native_oauth_are_left_alone(self):
+        for before, level in (({}, "mcp_only"),
+                              ({"gateway_access": "mcp_only"}, "mcp_only"),
+                              ({"gateway_access": "client_sign_in"}, "client_sign_in")):
+            with self.subTest(before=before):
+                saved, local = self.migrate_remote_access(before)
+                self.assertEqual(saved, before)
+                self.assertEqual(local["gateway_access"], level)
 
     def test_migration_api_failure_does_not_prevent_startup(self):
         module = load_module("prepare_config")
