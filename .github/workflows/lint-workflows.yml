@@ -69,5 +69,10 @@ jobs:
           actionlint_bin="$(go env GOPATH)/bin/actionlint"
           "${actionlint_bin}"
 
+      - name: Keep released App options migrated
+        run: |
+          git fetch --no-tags --depth=1 origin main
+          python3 .github/scripts/check_released_options.py
+
       - name: Test update, merge and promotion gates
         run: python3 -m unittest discover -s .github/tests -p 'test_*.py' -v
