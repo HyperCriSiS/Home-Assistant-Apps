@@ -54,13 +54,15 @@ def migrate_removed_options() -> None:
                 **home_assistant,
                 "home_assistant_mcp_server_name": HOME_ASSISTANT_MCP_DEFAULT_NAME,
             }
-        # native_oauth (v2026.12.12-1) became gateway_access: client_sign_in.
+        # native_oauth (v2026.12.12-1) became gateway_access: client_sign_in. The
+        # Supervisor reports the default gateway_access here as if it were saved,
+        # and drops native_oauth as soon as options are saved. So while
+        # native_oauth is still stored, nobody has chosen a gateway_access yet.
         remote_access = cleaned.get("remote_access")
         sign_in = False
         if isinstance(remote_access, dict) and "native_oauth" in remote_access:
             remote_access = dict(remote_access)
-            sign_in = (remote_access.pop("native_oauth") is True
-                       and "gateway_access" not in remote_access)
+            sign_in = remote_access.pop("native_oauth") is True
             if sign_in:
                 remote_access["gateway_access"] = "client_sign_in"
             cleaned["remote_access"] = remote_access
