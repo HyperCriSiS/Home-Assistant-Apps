@@ -32,8 +32,8 @@ release pull request after the newest of them reached the branch. Without that
 approval the agent only opens the release pull request with `hold`, or the
 workflow labels an existing one `hold`. Upstream updates that arrive
 meanwhile wait with it and need no new approval; another manual commit does. An
-approval never covers manual work that the pull request did not contain: the
-pull request is refreshed and gets `hold` again. `promote.yml` starts the
+approval of a pull request that lacks manual work does not count: the pull
+request is refreshed and gets `hold` again. `promote.yml` starts the
 validation of a new or refreshed MCPHub candidate, because checks on a pull
 request opened with the workflow token wait for an approval in the Actions tab.
 That run also publishes the immutable image, so a fix after it needs a new App
