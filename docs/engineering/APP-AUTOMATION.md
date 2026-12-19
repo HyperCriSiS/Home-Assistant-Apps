@@ -30,8 +30,17 @@ is never released on its own. Before the release agent gets a release,
 not by `github-actions[bot]` need the owner to have removed `hold` from the
 release pull request after the newest of them reached the branch. Without that
 approval the agent only opens the release pull request with `hold`, or the
-workflow labels an existing one `hold`. Upstream updates that arrive meanwhile
-wait with it and need no new approval; another manual commit does. Scheduled workflows run only from `main`; a workflow that exists
+workflow labels an existing one `hold`. Upstream updates that arrive
+meanwhile wait with it and need no new approval; another manual commit does. An
+approval of a pull request that lacks manual work does not count: the pull
+request is refreshed and gets `hold` again. `promote.yml` starts the
+validation of a new or refreshed MCPHub candidate, because checks on a pull
+request opened with the workflow token wait for an approval in the Actions tab.
+That run also publishes the immutable image, so a fix after it needs a new App
+version. A refresh drafts the changelog again: edit it right before approving.
+`Lint repository` runs `check_released_options.py`: an option that `main`
+released may only leave `config.yaml` when a start script of the App still
+reads its old name to migrate it. Scheduled workflows run only from `main`; a workflow that exists
 only on a development branch never runs on its schedule.
 
 A release reaches `main` as one squashed commit, so `sync-dev-bases.yml` can
