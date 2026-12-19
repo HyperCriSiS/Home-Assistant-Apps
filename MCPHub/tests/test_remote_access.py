@@ -91,6 +91,7 @@ class AddressCheckTests(unittest.TestCase):
 
     def serve(self, status, headers):
         seen = []
+        agents = self.agents = []
 
         class Handler(BaseHTTPRequestHandler):
             def log_message(self, *_args):
@@ -98,6 +99,7 @@ class AddressCheckTests(unittest.TestCase):
 
             def do_GET(self):
                 seen.append((self.path, self.headers.get("Authorization")))
+                agents.append(self.headers.get("User-Agent"))
                 self.send_response(status)
                 for name, value in headers.items():
                     self.send_header(name, value)
@@ -114,6 +116,12 @@ class AddressCheckTests(unittest.TestCase):
         url, seen = self.serve(401, {"X-MCPHub-Gateway": "mcp-only"})
         self.assertEqual(MOD.check_external(url)["result"], "reachable")
         self.assertEqual(seen, [("/mcp", None)])
+
+    def test_probe_does_not_send_pythons_default_user_agent(self):
+        # Cloudflare blocks "Python-urllib/..." with 403 (error 1010).
+        url, _ = self.serve(401, {"X-MCPHub-Gateway": "mcp-only"})
+        MOD.check_external(url)
+        self.assertEqual(self.agents, ["MCPHub-HealthCheck/1.0"])
 
     def test_other_service_and_redirect_are_not_reachable(self):
         url, _ = self.serve(401, {})
