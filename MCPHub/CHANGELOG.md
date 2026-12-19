@@ -1,5 +1,11 @@
 # Changelog
 
+## v2026.12.19
+
+### Fixed
+
+- An enabled `native_oauth` really becomes `gateway_access: client_sign_in` at the first start after the update. Before, the Supervisor's default `mcp_only` was taken for your own choice, and OAuth clients lost access.
+
 ## v2026.12.17
 
 ### Changed

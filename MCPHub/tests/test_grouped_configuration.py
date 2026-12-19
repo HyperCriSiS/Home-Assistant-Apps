@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import io
 import json
 import tempfile
 import unittest
@@ -82,42 +83,66 @@ class GroupedConfigurationTests(unittest.TestCase):
             "home_assistant_mcp_user_token": "keep",
         }}})
 
-    def migrate_remote_access(self, remote_access):
+    def migrate_remote_access(self, saved):
+        """Start twice against a Supervisor stand-in; return its saved options and options.json.
+
+        Like the real Supervisor it merges the config.yaml defaults into the
+        reported options and drops options that the schema does not know.
+        """
         module = load_module("prepare_config")
+        config = yaml.safe_load((ADDON / "config.yaml").read_text(encoding="utf-8"))
+        defaults = config["options"]["remote_access"]
+        schema = config["schema"]["remote_access"]
+
+        def known(options):
+            return {key: value for key, value in options.items() if key in schema}
+
+        def respond(request, timeout):
+            nonlocal saved
+            if request.full_url.endswith("/options"):
+                saved = known(json.loads(request.data)["options"]["remote_access"])
+                body = {"result": "ok"}
+            else:
+                body = {"result": "ok", "data": {"options": {
+                    "remote_access": {**defaults, **saved}}}}
+            return io.BytesIO(json.dumps(body).encode())
+
         opener = MagicMock()
-        responses = [{"result": "ok", "data": {"options": {"remote_access": remote_access}}},
-                     {"result": "ok"}]
+        opener.open.side_effect = respond
+        results = []
         with tempfile.TemporaryDirectory() as tmp:
             options_file = Path(tmp) / "options.json"
-            options_file.write_text(json.dumps(
-                {"remote_access": {"external_url": "", "gateway_access": "mcp_only"}}))
-            real_load = json.load
             with patch.dict(module.os.environ, {"SUPERVISOR_TOKEN": "test"}), \
                     patch.object(module, "build_opener", return_value=opener), \
-                    patch.object(module, "OPTIONS_FILE", options_file), \
-                    patch.object(module.json, "load", side_effect=responses):
-                module.migrate_removed_options()
-            local = real_load(options_file.open())["remote_access"]["gateway_access"]
-        stored = (json.loads(opener.open.call_args_list[1].args[0].data)
-                  if opener.open.call_count > 1 else None)
-        return stored, local
+                    patch.object(module, "OPTIONS_FILE", options_file):
+                for _ in range(2):
+                    options_file.write_text(json.dumps(
+                        {"remote_access": known({**defaults, **saved})}))
+                    module.migrate_removed_options()
+                    results.append((saved, json.loads(options_file.read_text())["remote_access"]))
+        self.assertEqual(results[0], results[1], "a restart changed the migrated options")
+        return results[0]
 
     def test_enabled_native_oauth_becomes_client_sign_in(self):
-        stored, local = self.migrate_remote_access({"external_url": "x", "native_oauth": True})
-        self.assertEqual(stored, {"options": {"remote_access": {
-            "external_url": "x", "gateway_access": "client_sign_in"}}})
-        self.assertEqual(local, "client_sign_in")
+        expected = {"external_url": "https://x", "gateway_access": "client_sign_in"}
+        saved, local = self.migrate_remote_access(
+            {"external_url": "https://x", "native_oauth": True})
+        self.assertEqual(saved, expected)
+        self.assertEqual(local, expected)
 
-    def test_disabled_native_oauth_is_only_removed(self):
-        stored, local = self.migrate_remote_access({"external_url": "x", "native_oauth": False})
-        self.assertEqual(stored, {"options": {"remote_access": {"external_url": "x"}}})
-        self.assertEqual(local, "mcp_only")
+    def test_disabled_native_oauth_stays_mcp_only(self):
+        saved, local = self.migrate_remote_access({"external_url": "x", "native_oauth": False})
+        self.assertNotIn("native_oauth", saved)
+        self.assertEqual(local, {"external_url": "x", "gateway_access": "mcp_only"})
 
-    def test_explicit_gateway_access_wins_over_native_oauth(self):
-        stored, local = self.migrate_remote_access(
-            {"native_oauth": True, "gateway_access": "mcp_only"})
-        self.assertEqual(stored, {"options": {"remote_access": {"gateway_access": "mcp_only"}}})
-        self.assertEqual(local, "mcp_only")
+    def test_options_without_native_oauth_are_left_alone(self):
+        for before, level in (({}, "mcp_only"),
+                              ({"gateway_access": "mcp_only"}, "mcp_only"),
+                              ({"gateway_access": "client_sign_in"}, "client_sign_in")):
+            with self.subTest(before=before):
+                saved, local = self.migrate_remote_access(before)
+                self.assertEqual(saved, before)
+                self.assertEqual(local["gateway_access"], level)
 
     def test_migration_api_failure_does_not_prevent_startup(self):
         module = load_module("prepare_config")
