@@ -40,7 +40,8 @@ class UpdateTests(unittest.TestCase):
 
     def test_same_day_release_gets_suffix(self):
         files, _ = mod.prepare(FILES, "v0.0.17", date(2026, 10, 20))
-        self.assertIn('version: "v2026.10.20-2"\n', files["MCPHub/config.yaml"])
+        # The legacy -1 converts to .N; Home Assistant reads -N as a prerelease.
+        self.assertIn('version: "v2026.10.20.2"\n', files["MCPHub/config.yaml"])
 
     def test_cloudflared_pin_not_required(self):
         # MCPHub no longer bundles cloudflared; a legacy pin is left untouched.
