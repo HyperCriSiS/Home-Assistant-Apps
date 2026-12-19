@@ -5,11 +5,12 @@ IMAGE="${1:-mcphub-addon:test}"
 NETWORK="mcphub-ci-${RANDOM}"
 CONTAINER="mcphub-addon-test-${RANDOM}"
 VOLUME="mcphub-data-${RANDOM}"
+SUPERVISOR="mcphub-supervisor-${RANDOM}"
 INGRESS_IMAGE="curlimages/curl:8.16.0"
 INGRESS_PATH="/api/hassio_ingress/mcphub-test"
 
 cleanup() {
-  docker rm -f "${CONTAINER}" >/dev/null 2>&1 || true
+  docker rm -f "${CONTAINER}" "${SUPERVISOR}" >/dev/null 2>&1 || true
   docker volume rm "${VOLUME}" >/dev/null 2>&1 || true
   docker network rm "${NETWORK}" >/dev/null 2>&1 || true
 }
@@ -50,6 +51,7 @@ start_addon() {
     --network "${NETWORK}" \
     --ip 172.30.32.3 \
     --publish "127.0.0.1::3001/tcp" \
+    --publish "127.0.0.1::3002/tcp" \
     --volume "${VOLUME}:/data" \
     "${IMAGE}" >/dev/null
 }
@@ -138,6 +140,19 @@ done
   exit 1
 }
 
+# The full access port 3002 is closed unless the user maps it: neither the
+# published host port nor another container on the App network gets an answer.
+full_binding="$(docker port "${CONTAINER}" 3002/tcp)"
+if curl --silent --output /dev/null --max-time 5 "http://127.0.0.1:${full_binding##*:}/health"; then
+  echo "Full access port 3002 answers although it is not enabled" >&2
+  exit 1
+fi
+if docker run --rm --network "${NETWORK}" "${INGRESS_IMAGE}" \
+  --silent --output /dev/null --max-time 2 "http://${CONTAINER}:3002/health"; then
+  echo "Full access port 3002 is reachable from another container although it is not enabled" >&2
+  exit 1
+fi
+
 # A LAN client MUST NOT be able to impersonate a Home Assistant Ingress admin.
 if curl --fail --silent --max-time 5   --header "X-MCPHub-HA-Proxy-Secret: fake-secret"   --header "X-Remote-User-Id: injected"   --header "X-Remote-User-Name: injected-admin"   --header "X-Remote-User-Display-Name: Injected Admin"   "http://127.0.0.1:${lan_port}/api/servers" >/dev/null 2>&1; then
   echo "LAN proxy accepted forged Home Assistant credentials" >&2
@@ -165,14 +180,14 @@ no_key_code="$(curl --silent --output /dev/null --write-out '%{http_code}'   --m
 }
 
 # The LAN gateway must not serve the web interface, login or management API,
-# including raw dot-segment paths that normalize to an MCP route. Without the
-# native_oauth option this covers MCPHub's OAuth endpoints and sign-in page.
+# including raw dot-segment paths that normalize to an MCP route. On the default
+# level mcp_only this covers MCPHub's OAuth endpoints and sign-in page.
 for path in / /login /api/servers /api/better-auth/user /api/settings \
     /_mcphub_tunnels/ /_mcphub_tunnels/api/status /sse /messages \
     /.well-known/oauth-authorization-server /.well-known/oauth-protected-resource \
     /.well-known/oauth-protected-resource/mcp /oauth/register /oauth/authorize \
     /oauth/token /oauth/userinfo /public-config /api/auth/login /api/auth/user \
-    /assets/index.js \
+    /api/auth/passkey/options /api/auth/passkey/login /assets/index.js \
     /api/../mcp /mcp/../api/servers /mcp/%2e%2e/api/servers; do
   lan_code="$(curl --silent --path-as-is --output /dev/null --write-out '%{http_code}' \
     --max-time 5 "http://127.0.0.1:${lan_port}${path}")"
@@ -506,12 +521,12 @@ result = json.loads(sys.argv[1])
 assert result["result"] == "reachable", result
 PYCHECK
 
-# Native OAuth is opt-in. Only then the gateway also serves MCPHub's OAuth
+# Level client_sign_in is opt-in. Only then the gateway also serves MCPHub's OAuth
 # endpoints and its sign-in page; the dashboard and the management API stay
 # Ingress-only and the gateway still never forwards an Ingress identity.
 docker rm -f "${CONTAINER}" >/dev/null
 docker run --rm --volume "${VOLUME}:/data" alpine:3.22 sh -c 'cat > /data/options.json <<EOF
-{"tunnel_enabled":false,"remote_access":{"external_url":"https://mcp.example.com","native_oauth":true}}
+{"tunnel_enabled":false,"remote_access":{"external_url":"https://mcp.example.com","gateway_access":"client_sign_in"}}
 EOF'
 start_addon
 wait_ready
@@ -615,6 +630,15 @@ for asset in re.findall(r'"\./(assets/[^"]+)"', page):
 assert call("/public-config")[0] == 200
 assert call("/oauth/userinfo")[0] == 401
 
+# Passkey sign-in from the login page: MCPHub binds passkeys to the hostname
+# the browser reports, so the challenge must reach it with the Origin intact.
+status, _, body = call("/api/auth/passkey/options", data={},
+                       headers={"Origin": "https://mcp.example.com"})
+assert status == 200 and json.loads(body)["challengeToken"], (status, body)
+assert call("/api/auth/passkey/login", data={})[0] == 400
+# Managing passkeys stays Ingress-only.
+assert call("/api/auth/passkeys")[0] == 404
+
 login = {"username": "admin", "password": "not-the-password"}
 assert call("/api/auth/login", data=login)[0] == 401
 # Login rate limit of MCPHub's Nginx guide: 1 request per second, burst of 5.
@@ -644,13 +668,123 @@ for path in ("/", "/config", "/users", "/settings", "/mcphub-ha-nav.js",
     assert status == 404, (path, status)
 PYOAUTH
 
-logs="$(docker logs "${CONTAINER}" 2>&1 || true)"
-printf '%s\n' "${logs}"
+# Prints the App log and checks it for the sign-in notice given as argument
+# and for the marker that stands in for passwords and tokens.
+check_sign_in_log() {
+  logs="$(docker logs "${CONTAINER}" 2>&1 || true)"
+  printf '%s\n' "${logs}"
+  if grep -q 'ci-log-marker' <<<"${logs}"; then
+    echo "A password or token from a sign-in request was written to the App log" >&2
+    exit 1
+  fi
+  grep -qF "$1 MCPHub sign-ins. The built-in account admin" <<<"${logs}" || {
+    echo "The App log is missing the admin account notice ($1)" >&2
+    exit 1
+  }
+}
+check_sign_in_log "Port 3001 now accepts"
 
-if grep -q 'ci-log-marker' <<<"${logs}"; then
-  echo "A token from a sign-in request was written to the App log" >&2
-  exit 1
-fi
+# Full access port. The App serves it only while the Supervisor reports a host
+# port for 3002/tcp, so a stand-in Supervisor answers that one request. It runs
+# together with level client_sign_in, which proves that both configurations
+# load side by side.
+docker rm -f "${CONTAINER}" >/dev/null
+docker run -d --name "${SUPERVISOR}" --network "${NETWORK}" --network-alias supervisor \
+  --entrypoint sh "${IMAGE}" -c 'mkdir -p /srv/addons/self && cd /srv &&
+printf "%s" "{\"result\":\"ok\",\"data\":{\"network\":{\"3001/tcp\":3001,\"3002/tcp\":3002}}}" \
+  > addons/self/info && exec python3 -m http.server 80' >/dev/null
+for _ in $(seq 1 20); do
+  docker exec "${SUPERVISOR}" python3 -c 'import urllib.request
+urllib.request.urlopen("http://127.0.0.1/addons/self/info", timeout=2)' 2>/dev/null && break
+  sleep 1
+done
+start_addon
+wait_ready
+full_binding="$(docker port "${CONTAINER}" 3002/tcp)"
+full_url="http://127.0.0.1:${full_binding##*:}"
+oauth_binding="$(docker port "${CONTAINER}" 3001/tcp)"
+curl --fail --silent --output /dev/null --max-time 2 \
+  --retry 25 --retry-delay 1 --retry-all-errors "${full_url}/health"
+python3 - "${full_url}" "http://127.0.0.1:${oauth_binding##*:}" "${proxy_secret}" <<'PYFULL'
+import json
+import re
+import sys
+import urllib.error
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+
+full, gateway, proxy_secret = sys.argv[1:4]
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+opener = urllib.request.build_opener(NoRedirect)
+
+
+def call(path, data=None, headers=None, base=full):
+    request = urllib.request.Request(
+        base + path,
+        data=None if data is None else json.dumps(data).encode(),
+        headers={"Content-Type": "application/json", **(headers or {})},
+    )
+    try:
+        with opener.open(request, timeout=15) as response:
+            return response.status, response.read().decode(errors="replace")
+    except urllib.error.HTTPError as error:
+        return error.code, error.read().decode(errors="replace")
+
+
+# The dashboard is served like on a native MCPHub installation.
+status, page = call("/")
+assert status == 200 and '<div id="root">' in page, status
+for asset in re.findall(r'"\./(assets/[^"]+)"', page):
+    assert call("/" + asset)[0] == 200, asset
+assert call("/health")[0] == 200
+
+# The management API answers, but only to a signed-in MCPHub user. The real
+# Ingress secret and forged identity headers must be worth nothing.
+forged = {
+    "X-MCPHub-HA-Proxy-Secret": proxy_secret,
+    "X-Remote-User-Id": "injected",
+    "X-Remote-User-Name": "injected-admin",
+    "X-Remote-User-Display-Name": "Injected Admin",
+}
+for path in ("/api/servers", "/api/settings", "/api/auth/user"):
+    for headers in (None, forged):
+        status = call(path, headers=headers)[0]
+        assert status in (401, 403), (path, status)
+
+# The tunnel console stays Ingress-only.
+for path in ("/_mcphub_tunnels/", "/_mcphub_tunnels/api/status"):
+    status = call(path, headers=forged)[0]
+    assert status == 404, (path, status)
+
+# The marker stands in for a password and a session token; it must never
+# reach the App log (checked after this script).
+login = {"username": "admin", "password": "ci-log-marker"}
+assert call("/api/auth/login", data=login)[0] == 401
+# Login rate limit of MCPHub's Nginx guide: 1 request per second, burst of 5.
+with ThreadPoolExecutor(12) as pool:
+    codes = sorted(pool.map(lambda _: call("/api/auth/login", data=login)[0], range(12)))
+assert set(codes) == {401, 503} and codes.count(401) <= 6, codes
+# Spellings that Express treats as the same route share the limit.
+for variant in ("/api/auth/login/", "/API/auth/login"):
+    with ThreadPoolExecutor(12) as pool:
+        codes = sorted(pool.map(lambda _: call(variant, data=login)[0], range(12)))
+    assert 503 in codes, (variant, codes)
+referer = {"Referer": full + "/oauth/authorize?token=ci-log-marker"}
+assert call("/?token=ci-log-marker", headers=referer)[0] == 200
+
+# Port 3001 keeps its own, narrower rules next to the full access port.
+for path in ("/", "/api/servers", "/api/settings", "/_mcphub_tunnels/"):
+    status = call(path, headers=forged, base=gateway)[0]
+    assert status == 404, (path, status)
+assert call("/login", base=gateway)[0] == 200
+PYFULL
+check_sign_in_log "Ports 3001 and 3002 now accept"
 
 if grep -Eiq 'uncaught exception|unhandled rejection|FATAL|migration failed|SQLITE_CORRUPT' <<<"${logs}"; then
   echo "Critical error pattern found in MCPHub logs" >&2

@@ -11,7 +11,13 @@ Statt `/mcp` sind auch `/mcp/<gruppe>`, `/mcp/<server>` und `/mcp/$smart` mögli
 
 ## Was Port 3001 kann und was nicht
 
-Port 3001 ist ein **reiner MCP-Eingang**. Er leitet nur die MCP-Endpunkte weiter, und MCPHub prüft dabei den Bearer-Key. Die MCPHub-Weboberfläche, der Login, die Verwaltungs-API und die Tunnelseite sind dort **nicht** erreichbar (Antwort 404). Einzige Ausnahme: Mit der Option `native_oauth` (standardmäßig aus) kommen die OAuth-Endpunkte und die Anmeldeseite von MCPHub hinzu.
+Port 3001 ist ein **reiner MCP-Eingang**. Er leitet nur die MCP-Endpunkte weiter, und MCPHub prüft dabei den Bearer-Key. Die MCPHub-Weboberfläche, der Login, die Verwaltungs-API und die Tunnelseite sind dort **nicht** erreichbar (Antwort 404). Einzige Ausnahme: Mit der Option `gateway_access` auf `client_sign_in` (Standard ist `mcp_only`) kommen die OAuth-Endpunkte und die Anmeldeseite von MCPHub hinzu.
+
+## Vollzugriff auf Port 3002
+
+Der getrennte **Host-Port 3002** ist standardmäßig aus. Trägst du unter **Netzwerk** einen Port für `3002/tcp` ein, stellt er die gesamte MCPHub-Weboberfläche und die API bereit, geschützt durch die eigene Anmeldung von MCPHub statt durch dein Home-Assistant-Konto. Die Tunnelseite bleibt auch dort unerreichbar.
+
+Port 3002 nimmt dann MCPHub-Anmeldungen an. Das eingebaute Konto `admin` hat weiterhin das beim ersten Start erzeugte Passwort. Ändere es in MCPHub unter Users oder lege dort eigene Konten an. Nutze einen MCPHub-Benutzer pro Client und gib jeder Gruppe eine Sichtbarkeit, denn Gruppen ohne Sichtbarkeit stehen jedem angemeldeten Benutzer offen.
 
 Die Weboberfläche öffnest du ausschließlich über die Home-Assistant-Seitenleiste (Ingress), angemeldet mit deinem Home-Assistant-Konto. Die gleiche Einschränkung gilt für andere Apps im internen Home-Assistant-Netzwerk.
 
