@@ -2,30 +2,6 @@
 
 ## v2026.12.19.1
 
-### Changed
-
-- Updated MCPHub from 1.3.15 to 1.4.0.
-
-## v2026.12.19
-
-### Fixed
-
-- An enabled `native_oauth` really becomes `gateway_access: client_sign_in` at the first start after the update. Before, the Supervisor's default `mcp_only` was taken for your own choice, and OAuth clients lost access.
-
-## v2026.12.17
-
-### Changed
-
-- Updated MCPHub from 1.3.14 to 1.3.15.
-
-## v2026.12.16
-
-### Changed
-
-- Updated MCPHub from 1.3.13 to 1.3.14.
-
-## v2026.12.13-1
-
 ### Added
 
 - New full access port `3002`, disabled by default: enter a host port for `3002/tcp` under **Network** to reach the whole MCPHub web interface and API with MCPHub's own sign-in, like a native MCPHub installation. The tunnel dashboard stays exclusive to the Home Assistant sidebar.
@@ -34,25 +10,17 @@
 
 ### Changed
 
-- New option `gateway_access` (`mcp_only` by default, or `client_sign_in`) replaces the option `native_oauth`. `client_sign_in` serves exactly the routes `native_oauth` served. An enabled `native_oauth` is switched to `client_sign_in` automatically at the first start, so connected MCP clients stay signed in.
-
-## v2026.12.13
-
-### Changed
-
-- Updated MCPHub from 1.3.12 to 1.3.13.
-
-## v2026.12.12-3
-
-### Changed
-
 - Updated MCPHub from 1.3.11 to 1.3.12.
-
-## v2026.12.12-2
+- Updated MCPHub from 1.3.12 to 1.3.13.
+- New option `gateway_access` (`mcp_only` by default, or `client_sign_in`) replaces the option `native_oauth`. `client_sign_in` serves exactly the routes `native_oauth` served. An enabled `native_oauth` is switched to `client_sign_in` automatically at the first start, so connected MCP clients stay signed in.
+- Updated MCPHub from 1.3.13 to 1.3.14.
+- Updated MCPHub from 1.3.14 to 1.3.15.
+- Updated MCPHub from 1.3.15 to 1.4.0.
 
 ### Fixed
 
 - **Check external address** no longer reports "Answers, but not MCPHub" behind Cloudflare: the check now sends its own User-Agent, because Cloudflare blocks Python's default one with HTTP 403 (error 1010).
+- An enabled `native_oauth` really becomes `gateway_access: client_sign_in` at the first start after the update. Before, the Supervisor's default `mcp_only` was taken for your own choice, and OAuth clients lost access.
 
 ## v2026.12.12-1
 
