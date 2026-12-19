@@ -471,7 +471,8 @@ if [[ -n "${oauth_upgrade}" ]]; then
     require_gateway mcp_only 404 "${context}"
   done
   check_app_log "mcp_only"
-else
+elif grep -q '^    gateway_access: ' "${SOURCE_DIR%/}/config.yaml"; then
+  # Released versions before gateway_access do not have this option.
   require_gateway mcp_only 404 "default"
 fi
 
