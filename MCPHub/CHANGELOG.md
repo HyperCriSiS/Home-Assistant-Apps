@@ -10,17 +10,12 @@
 
 ### Changed
 
-- Updated MCPHub from 1.3.11 to 1.3.12.
-- Updated MCPHub from 1.3.12 to 1.3.13.
+- Updated MCPHub from 1.3.11 to 1.4.0.
 - New option `gateway_access` (`mcp_only` by default, or `client_sign_in`) replaces the option `native_oauth`. `client_sign_in` serves exactly the routes `native_oauth` served. An enabled `native_oauth` is switched to `client_sign_in` automatically at the first start, so connected MCP clients stay signed in.
-- Updated MCPHub from 1.3.13 to 1.3.14.
-- Updated MCPHub from 1.3.14 to 1.3.15.
-- Updated MCPHub from 1.3.15 to 1.4.0.
 
 ### Fixed
 
 - **Check external address** no longer reports "Answers, but not MCPHub" behind Cloudflare: the check now sends its own User-Agent, because Cloudflare blocks Python's default one with HTTP 403 (error 1010).
-- An enabled `native_oauth` really becomes `gateway_access: client_sign_in` at the first start after the update. Before, the Supervisor's default `mcp_only` was taken for your own choice, and OAuth clients lost access.
 
 ## v2026.12.12-1
 
