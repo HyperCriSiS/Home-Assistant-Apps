@@ -1,5 +1,29 @@
 [
   {
+    "revision": 378,
+    "version": "v2026.12.19.1-dev.378",
+    "source_sha": "4f9aa7b829e87b3cc70612914a1be8a94b2c50b0",
+    "baseline": false,
+    "commits": [
+      {
+        "sha": "4f9aa7b829e87b3cc70612914a1be8a94b2c50b0",
+        "subject": "Merge remote-tracking branch 'origin/main' into dev-mcphub"
+      },
+      {
+        "sha": "82294e09d43b6d479698e084e6af46a7bbab8d30",
+        "subject": "release(mcphub): validated candidate (#352)"
+      },
+      {
+        "sha": "310d9bcb22a698ab4ca20d757d907ee1df1c6753",
+        "subject": "Merge remote-tracking branch 'origin/main' into dev-mcphub"
+      },
+      {
+        "sha": "41a214b1811c6936dec15e508f2d4196890b2e50",
+        "subject": "test(mcphub): cover the native_oauth upgrade in the HAOS test (#350)"
+      }
+    ]
+  },
+  {
     "revision": 376,
     "version": "v2026.12.19.1-dev.376",
     "source_sha": "5b617b7ef290315ab58c6a9bdced3aa909f6406f",
