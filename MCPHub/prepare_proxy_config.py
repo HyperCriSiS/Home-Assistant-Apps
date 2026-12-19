@@ -10,6 +10,7 @@ import ssl
 import sys
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
+from urllib.request import Request, build_opener
 
 
 OPTIONS_FILE = Path("/data/options.json")
@@ -24,10 +25,12 @@ SYSTEM_CA_FILE = Path("/etc/ssl/certs/ca-certificates.crt")
 CUSTOM_CA_ROOT = Path("/ssl")
 # Only allow PEM files within the read-only Home Assistant SSL share.
 CUSTOM_CA_PATTERN = re.compile(r"^/ssl/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*\.pem$")
-# Template lines that exist only for the native_oauth option.
-NATIVE_OAUTH_MARKER = re.compile(r"^[ \t]*# __NATIVE_OAUTH_(?:BEGIN|END)__\n", re.M)
-NATIVE_OAUTH_SECTION = re.compile(
-    r"^[ \t]*# __NATIVE_OAUTH_BEGIN__\n.*?^[ \t]*# __NATIVE_OAUTH_END__\n", re.M | re.S
+GATEWAY_LEVELS = ("mcp_only", "client_sign_in")
+FULL_ACCESS_PORT = "3002/tcp"
+ADMIN_NOTICE = (
+    "{ports} MCPHub sign-ins. The built-in account admin still has "
+    "the password generated on first start. Change it in MCPHub under Users, or "
+    "create your own accounts there."
 )
 
 
@@ -103,10 +106,52 @@ def trusted_home_assistant_ca_file(configured: str) -> Path:
     return ca_file
 
 
-def apply_native_oauth(template: str, enabled: bool) -> str:
-    """Keep the OAuth and login routes of the MCP gateway only when enabled."""
-    pattern = NATIVE_OAUTH_MARKER if enabled else NATIVE_OAUTH_SECTION
-    return pattern.sub("", template)
+def gateway_access_level(value: object) -> str:
+    """Return a known access level; anything else fails closed to mcp_only."""
+    level = str(value or "mcp_only")
+    if level not in GATEWAY_LEVELS:
+        print(
+            f"[WARN] Unknown gateway_access {level!r}; using mcp_only",
+            file=sys.stderr,
+        )
+        return "mcp_only"
+    return level
+
+
+def full_access_port_mapped() -> bool:
+    """Tell whether the user mapped host port 3002; any doubt keeps it closed."""
+    token = os.environ.get("SUPERVISOR_TOKEN", "")
+    if not token:
+        return False
+    request = Request(
+        "http://supervisor/addons/self/info",
+        headers={"Authorization": "Bearer " + token},
+    )
+    try:
+        with build_opener().open(request, timeout=5) as response:
+            port = json.load(response)["data"]["network"][FULL_ACCESS_PORT]
+    except (OSError, ValueError, KeyError, TypeError):
+        print(
+            "[WARN] Could not read the port mapping from the Supervisor; "
+            "full access port 3002 stays closed",
+            file=sys.stderr,
+        )
+        return False
+    return type(port) is int and port > 0
+
+
+def apply_gateway_access(template: str, level: str, full_port: bool = False) -> str:
+    """Keep the sign-in routes of port 3001 and the port 3002 server only when enabled."""
+    blocks = {
+        "SIGN_IN": gateway_access_level(level) == "client_sign_in",
+        "FULL": full_port is True,
+    }
+    for name, keep in blocks.items():
+        begin = rf"^[ \t]*# __GATEWAY_{name}_BEGIN__\n"
+        end = rf"^[ \t]*# __GATEWAY_{name}_END__\n"
+        pattern = f"{begin}|{end}" if keep else f"{begin}.*?{end}"
+        template = re.sub(pattern, "", template, flags=re.M | re.S)
+    return template
 
 
 def unavailable_home_assistant_mcp_block() -> str:
@@ -210,15 +255,23 @@ def home_assistant_mcp_server_block(options: dict) -> str:
 
 def main() -> None:
     options = load_options()
-    native_oauth = bool(options.get("native_oauth", False))
-    template = apply_native_oauth(
-        TEMPLATE_FILE.read_text(encoding="utf-8"), native_oauth
+    gateway_access = gateway_access_level(options.get("gateway_access"))
+    sign_in = gateway_access == "client_sign_in"
+    full_port = full_access_port_mapped()
+    template = apply_gateway_access(
+        TEMPLATE_FILE.read_text(encoding="utf-8"), gateway_access, full_port
     )
-    if native_oauth and not str(options.get("external_url") or "").strip():
+    if sign_in or full_port:
+        if sign_in and full_port:
+            ports = "Ports 3001 and 3002 now accept"
+        else:
+            ports = f"Port {3001 if sign_in else 3002} now accepts"
+        print(f"[WARN] {ADMIN_NOTICE.format(ports=ports)}", file=sys.stderr)
+    if sign_in and not str(options.get("external_url") or "").strip():
         print(
-            "[WARN] native_oauth is enabled without external_url; unless a base "
-            "URL is set in MCPHub, OAuth clients receive http:// URLs built from "
-            "the request host",
+            "[WARN] gateway_access is client_sign_in without external_url; unless "
+            "a base URL is set in MCPHub, OAuth clients receive http:// URLs built "
+            "from the request host",
             file=sys.stderr,
         )
 

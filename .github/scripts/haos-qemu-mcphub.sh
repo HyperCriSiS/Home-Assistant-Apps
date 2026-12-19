@@ -9,7 +9,9 @@
 #
 # With HAOS_STABLE_DIR (the released MCPHub folder) the test starts where users
 # are: the released version is installed from GHCR, a Skill is imported, and
-# the Supervisor updates the App to the tested commit. A Skill imported into
+# the Supervisor updates the App to the tested commit. While the released
+# version still has the option native_oauth, the test enables it first: the
+# update must keep OAuth clients signed in. A Skill imported into
 # the tested version must then survive an image rebuild, a restart and a host
 # reboot, and must be part of a partial backup without staging leftovers.
 #
@@ -192,6 +194,42 @@ require_skill() {
   echo "Skill $1 is still listed through Ingress: $2"
 }
 
+set_remote_access() {
+  # Save remote access options as the HA frontend does: all options at once.
+  local options
+  options="$(supervisor GET "addons/${SLUG}/info" | python3 -c '
+import json, sys
+options = json.load(sys.stdin)["data"]["options"]
+options["remote_access"].update(json.loads(sys.argv[1]))
+print(json.dumps({"options": options}))' "$1")"
+  supervisor POST "addons/${SLUG}/options" 60 "${options}" >/dev/null
+}
+
+require_gateway() {
+  # require_gateway LEVEL HTTP_CODE CONTEXT: the saved option, and what port
+  # 3001 really serves. Only client_sign_in answers the OAuth discovery.
+  local level
+  level="$(supervisor GET "addons/${SLUG}/info" | python3 -c '
+import json, sys
+remote = json.load(sys.stdin)["data"]["options"]["remote_access"]
+print("native_oauth left" if "native_oauth" in remote else remote.get("gateway_access"))')"
+  [[ "${level}" == "$1" ]] || { echo "gateway_access is ${level} instead of $1: $3" >&2; return 1; }
+  require_oauth_discovery "$2" "$3"
+  echo "gateway_access is $1 and port 3001 matches it: $3"
+}
+
+require_oauth_discovery() {
+  local code=""
+  for _ in $(seq 1 30); do
+    code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 \
+      http://127.0.0.1:3001/.well-known/oauth-authorization-server || true)"
+    [[ "${code}" == "$1" ]] && return 0
+    sleep 5
+  done
+  echo "OAuth discovery on port 3001 answered ${code} instead of $1: $2" >&2
+  return 1
+}
+
 wait_started() {
   local state=""
   for _ in $(seq 1 90); do
@@ -338,6 +376,7 @@ done
 
 installed_version() { supervisor GET "addons/${SLUG}/info" | field version; }
 
+oauth_upgrade=""
 if [[ -n "${stable}" ]]; then
   log "Install the released MCPHub ${stable} by anonymous pull from GHCR"
   supervisor POST "addons/${SLUG}/install" 3000
@@ -351,6 +390,17 @@ if [[ -n "${stable}" ]]; then
   wait_ingress
   check_app_log "released ${stable}"
   import_skill ci-stable
+  # Skipped once the released version no longer has this option.
+  if grep -q '^    native_oauth: ' "${STABLE_DIR%/}/config.yaml"; then
+    log "Enable native_oauth in the released MCPHub ${stable}"
+    oauth_upgrade=1
+    set_remote_access '{"external_url": "https://mcp.example.com", "native_oauth": true}'
+    supervisor POST "addons/${SLUG}/restart" 600
+    wait_started
+    require_oauth_discovery 200 "released ${stable} with native_oauth"
+    # The tested version names every start with a reachable sign-in page.
+    LOG_ALLOWED+='|Port 3001 now accepts'
+  fi
 
   log "Update MCPHub ${stable} to ${expected} through the Supervisor"
   # Supervisor moves addons/local to apps/local on its first start.
@@ -386,6 +436,7 @@ if [[ -n "${stable}" ]]; then
   wait_started
   wait_ingress
   check_app_log "first start after the update from ${stable}"
+  [[ -z "${oauth_upgrade}" ]] || require_gateway client_sign_in 200 "update from native_oauth"
   # The released version kept Skills in the container, so this one is gone.
   if has_skill ci-stable; then
     echo "Skill ci-stable from ${stable} survived the update"
@@ -407,6 +458,23 @@ code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 -X POST \
   -H "Content-Type: application/json" -d '{}' "http://127.0.0.1:3001/mcp" || true)"
 [[ "${code}" =~ ^[234][0-9][0-9]$ ]] || { echo "LAN MCP port answered ${code}" >&2; false; }
 echo "Installed ${installed}, state started after restart, Ingress HTTP 200, LAN /mcp HTTP ${code}"
+
+if [[ -n "${oauth_upgrade}" ]]; then
+  require_gateway client_sign_in 200 "restart after the update"
+  log "Choose mcp_only: the migration must not switch it back"
+  LOG_ALLOWED="${LOG_ALLOWED%|Port 3001 now accepts}"
+  set_remote_access '{"external_url": "", "gateway_access": "mcp_only"}'
+  for context in "chosen by the user" "restart after the choice"; do
+    supervisor POST "addons/${SLUG}/restart" 600
+    wait_started
+    wait_ingress
+    require_gateway mcp_only 404 "${context}"
+  done
+  check_app_log "mcp_only"
+elif grep -q '^    gateway_access: ' "${SOURCE_DIR%/}/config.yaml"; then
+  # Released versions before gateway_access do not have this option.
+  require_gateway mcp_only 404 "default"
+fi
 
 log "Replace the container image: an imported Skill must survive"
 import_skill ci-persistence
