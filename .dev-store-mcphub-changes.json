@@ -1,5 +1,25 @@
 [
   {
+    "revision": 375,
+    "version": "v2026.12.19-dev.375",
+    "source_sha": "5562560b43fcbdbb87ff698899b06d0f84042768",
+    "baseline": false,
+    "commits": [
+      {
+        "sha": "5562560b43fcbdbb87ff698899b06d0f84042768",
+        "subject": "fix(mcphub): migrate native_oauth although the Supervisor reports a default (#349)"
+      },
+      {
+        "sha": "b4a55fb52ac23878d6d933dd090ffde05d962095",
+        "subject": "Merge remote-tracking branch 'origin/main' into dev-mcphub"
+      },
+      {
+        "sha": "55a5f6d54ec86abcb51f98996d354ba4fdfcd150",
+        "subject": "ci: use .N for same-day releases, because Home Assistant reads -N as a prerelease (#342)"
+      }
+    ]
+  },
+  {
     "revision": 370,
     "version": "v2026.12.17-dev.370",
     "source_sha": "a2333ad167486b273f24d1551205edaad7d32a6f",
