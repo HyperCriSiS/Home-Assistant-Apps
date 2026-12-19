@@ -1,5 +1,12 @@
 [
   {
+    "revision": 379,
+    "version": "v2026.12.19.1-dev.379",
+    "source_sha": "5fc9fc40b526568cd7a88383d2d67324de5cbffc",
+    "baseline": false,
+    "commits": []
+  },
+  {
     "revision": 378,
     "version": "v2026.12.19.1-dev.378",
     "source_sha": "4f9aa7b829e87b3cc70612914a1be8a94b2c50b0",
