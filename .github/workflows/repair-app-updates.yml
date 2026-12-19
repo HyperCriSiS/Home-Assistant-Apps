@@ -245,7 +245,8 @@ jobs:
                  yourself (validate.yml, validate-mcphub.yml,
                  validate-calibre-aio.yml or validate-proton-bridge.yml with
                  --ref <head branch>) unless a run for that head already passed
-                 or is still running (then wait for it), since the PR got no checks. For MCPHub this run also publishes the release image.
+                 or is still running (then wait for it), since the PR got no
+                 checks. For MCPHub this run also publishes the release image.
                - MCPHub only: haos-qemu-mcphub.yml passed for the head commit
                  (gh workflow run haos-qemu-mcphub.yml --ref main -f sha=<head sha>).
                - The install images of the new version in <App>/config.yaml exist
