@@ -1,9 +1,11 @@
 """The owner approval that release_approval.py demands before manual work reaches main."""
 import importlib.util
+import json
 import os
 import subprocess
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 path = Path(__file__).resolve().parents[1] / "scripts" / "release_approval.py"
@@ -131,6 +133,37 @@ class ManualCommitTests(unittest.TestCase):
         self.write("version", "3\n")
         self.commit("chore: update Trilium (#5)", bot=True, when=1_700_000_400)
         self.assertIsNone(mod.newest_manual_commit("trilium"))
+
+    def decision(self, head, labels=()):
+        """main() for a release PR with this head, approved after every commit."""
+        release_pr = {**pr(*labels), "head": {"ref": "release/mcphub-candidate", "sha": head,
+                                             "repo": {"full_name": "o/r"}}}
+        approval = [[unlabeled("2027-01-15T09:00:00Z")]]
+        self.git("update-ref", "refs/heads/dev-mcphub", "dev-trilium")
+        env = {"GITHUB_REPOSITORY": "o/r", "GITHUB_REPOSITORY_OWNER": OWNER}
+        patch = unittest.mock.patch
+        with patch.dict(os.environ, env), patch.object(mod.sys, "argv", ["x", "mcphub"]), \
+                patch.object(mod, "api", lambda endpoint: [release_pr] if "state=open" in endpoint else []), \
+                patch.object(mod, "gh", return_value=json.dumps(approval)) as gh, \
+                patch("builtins.print") as printed:
+            mod.main()
+        labelled = any(call.args[:2] == ("pr", "edit") for call in gh.call_args_list)
+        self.assertEqual(printed.call_count, 1)
+        return printed.call_args.args[0], labelled
+
+    def test_an_approval_never_covers_manual_work_missing_from_the_pr(self):
+        self.write("feature", "seen\n")
+        self.commit("feat: seen (#2)", bot=False, when=1_700_000_200)
+        head = self.git("rev-parse", "HEAD")
+        self.assertEqual(self.decision(head), ("release", False))
+        self.write("version", "2\n")
+        self.commit("chore: bot update (#3)", bot=True, when=1_700_000_300)
+        self.assertEqual(self.decision(head), ("release", False))
+        self.write("feature", "unseen\n")
+        self.commit("feat: unseen (#4)", bot=False, when=1_700_000_400)
+        self.assertEqual(self.decision(head), ("prepare", True))
+        self.assertEqual(self.decision(head, ["hold"]), ("prepare", False))
+        self.assertEqual(self.decision(self.git("rev-parse", "HEAD")), ("release", False))
 
 
 if __name__ == "__main__":

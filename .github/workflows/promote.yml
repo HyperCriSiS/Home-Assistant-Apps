@@ -271,7 +271,7 @@ jobs:
   promote-mcphub:
     name: Maintain MCPHub release pull request
     permissions:
-      actions: read
+      actions: write
       contents: write
       pull-requests: write
     if: >-
@@ -343,9 +343,19 @@ jobs:
           persist-credentials: false
 
       - name: Draft the consolidated stable changelog and publish release candidate
+        id: candidate
         if: steps.gates.outputs.changed != '0'
         run: |
           git fetch origin main dev-mcphub
+          candidate="$(git ls-remote --heads origin refs/heads/release/mcphub-candidate | cut -f1)"
+          if [[ -n "${candidate}" ]]; then
+            git fetch origin "${candidate}"
+            # Keep the head that was tested, and changelog edits made on it.
+            if git merge-base --is-ancestor HEAD "${candidate}"; then
+              echo "The release candidate already contains dev-mcphub"
+              exit 0
+            fi
+          fi
           python3 .github/scripts/generate-mcphub-changelog.py stable
 
           git config user.name "github-actions[bot]"
@@ -354,12 +364,11 @@ jobs:
           git add MCPHub/CHANGELOG.md
           git diff --cached --quiet || git commit -m "docs(mcphub): draft consolidated changes since last stable"
           remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          if git ls-remote --exit-code --heads origin release/mcphub-candidate >/dev/null 2>&1; then
-            git fetch origin +refs/heads/release/mcphub-candidate:refs/remotes/origin/release/mcphub-candidate
-            git push --force-with-lease "${remote}" HEAD:refs/heads/release/mcphub-candidate
-          else
-            git push "${remote}" HEAD:refs/heads/release/mcphub-candidate
-          fi
+          # A push to a URL has no tracking ref, so the lease names the expected
+          # head; empty means that the branch must not exist yet.
+          git push --force-with-lease="refs/heads/release/mcphub-candidate:${candidate}" \
+            "${remote}" HEAD:refs/heads/release/mcphub-candidate
+          echo "pushed=true" >> "${GITHUB_OUTPUT}"
 
       - name: Open or keep manual MCPHub stable release PR
         if: steps.gates.outputs.changed != '0'
@@ -389,3 +398,12 @@ jobs:
             --body "${body}"; then
             echo "Unable to open stable release PR; manual promotion remains available." >&2
           fi
+
+      # A pull request opened with the workflow token gets no checks of its own.
+      - name: Validate the new release candidate
+        if: steps.candidate.outputs.pushed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run validate-mcphub.yml --repo "${GITHUB_REPOSITORY}" \
+            --ref release/mcphub-candidate
