@@ -31,4 +31,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           DELETE: ${{ vars.IMAGE_CLEANUP == 'true' && '--delete' || '' }}
-        run: python3 .github/scripts/cleanup_build_images.py ${DELETE}
+        run: python3 .github/scripts/cleanup_build_images.py ${DELETE:+"$DELETE"}
