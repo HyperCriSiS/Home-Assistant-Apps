@@ -102,6 +102,15 @@ backup (several hundred megabytes per App) and rebuilds it on every update.
   candidate, runs an acceptance check on the built artifact, pushes immutable
   version tags and verifies anonymous access. An existing tag is never replaced
   with different content; the App version must be bumped instead.
+- A run builds only what is missing: `image_published.sh` compares the source
+  tree label of the published tag first, so a Dev store sync for one App does
+  not rebuild the others.
+- Each real build is pushed as `build-<run id>` before it gets its version tag.
+  `cleanup-build-images.yml` removes these staging images weekly after 7 days,
+  at most 200 per run,
+  and never touches an image that also carries a version tag. It only lists
+  them until the repository variable `IMAGE_CLEANUP=true` is set. A new App
+  adds its packages to `cleanup_build_images.py`.
 - The tag is published before anything advertises it: `sync-dev-store.yml`
   pushes `dev-store` only after every publisher succeeded, `promote.yml`
   publishes before the release PR exists, and `auto-promote-<app>.yml` refuses
