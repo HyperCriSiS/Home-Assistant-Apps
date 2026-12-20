@@ -74,5 +74,5 @@ class ImageMetadataTest(unittest.TestCase):
         text = (ROOT / '.github/workflows/publish-calibre-images.yml').read_text()
         self.assertIn('needs: build', text)
         self.assertIn('DOCKER_CONFIG="$public_config" docker manifest inspect', text)
-        self.assertIn('Refusing to replace an existing release', text)
+        self.assertIn('publisher/.github/scripts/image_published.sh', text)
         self.assertIn('Source changed during build', text)

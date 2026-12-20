@@ -1,0 +1,34 @@
+---
+name: Clean up staging images
+
+# Deletes the build-<run id> images that the publish workflows push before they
+# set a version tag. Only lists them until the repository variable
+# IMAGE_CLEANUP is set to true.
+on:
+  schedule:
+    - cron: "11 4 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: cleanup-build-images
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    name: Delete stale staging images
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: List or delete staging images older than 7 days
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DELETE: ${{ vars.IMAGE_CLEANUP == 'true' && '--delete' || '' }}
+        run: python3 .github/scripts/cleanup_build_images.py ${DELETE:+"$DELETE"}
