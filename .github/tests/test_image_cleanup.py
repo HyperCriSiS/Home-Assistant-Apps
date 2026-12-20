@@ -1,11 +1,15 @@
 """Unchanged Apps are not rebuilt, and only stale staging images are deleted."""
+import contextlib
 import importlib.util
+import io
+import json
 import os
 import subprocess
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest import mock
 
 import yaml
 
@@ -40,6 +44,29 @@ class CleanupTests(unittest.TestCase):
         ]
         self.assertEqual(cleanup.stale([old, *kept], now), [old])
 
+    def test_lists_every_page_and_deletes_only_on_request_up_to_the_limit(self):
+        def page(*ids):
+            return [{"id": i, "updated_at": "2026-01-01T00:00:00Z",
+                     "metadata": {"container": {"tags": [f"build-{i}"]}}} for i in ids]
+
+        def deleted(*arguments):
+            calls = []
+
+            def api(*args):
+                calls.append(args)
+                return json.dumps([page(1, 2), page(3)]) if "--paginate" in args else ""
+
+            with mock.patch.object(cleanup, "api", api), mock.patch.object(cleanup, "MAX_DELETIONS", 5), \
+                    mock.patch.object(cleanup.sys, "argv", ["cleanup", *arguments]), \
+                    mock.patch.dict(os.environ, {"GITHUB_REPOSITORY_OWNER": "owner"}), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                cleanup.main()
+            return [call[-1].rsplit("/", 1)[1] for call in calls if "DELETE" in call]
+
+        self.assertEqual(deleted(), [])
+        self.assertEqual(deleted(""), [])
+        self.assertEqual(deleted("--delete"), ["1", "2", "3", "1", "2"])
+
     def test_deletion_needs_the_repository_variable(self):
         workflow = yaml.safe_load((WORKFLOWS / "cleanup-build-images.yml").read_text(encoding="utf-8"))
         step = workflow["jobs"]["cleanup"]["steps"][-1]
@@ -63,10 +90,30 @@ class SkipUnchangedBuildTests(unittest.TestCase):
     def test_only_a_missing_tag_counts_as_not_published(self):
         self.assertEqual(self.check("echo abc").stdout, "true\n")
         self.assertEqual(self.check("echo 'ERROR: ghcr.io/x/app:v1: not found' >&2; exit 1").stdout, "false\n")
-        for docker in ("echo other-tree", "echo", "echo '503 Service Unavailable' >&2; exit 1",
-                       "echo 'lookup ghcr.io: host not found' >&2; exit 1"):
+        for docker, code in (("echo other-tree", 2), ("echo", 2),
+                             ("echo '503 Service Unavailable' >&2; exit 1", 1),
+                             ("echo 'lookup ghcr.io: host not found' >&2; exit 1", 1)):
             result = self.check(docker)
-            self.assertEqual((result.returncode, result.stdout), (1, ""), docker)
+            self.assertEqual((result.returncode, result.stdout), (code, ""), docker)
+
+    @unittest.skipIf(os.name == "nt", "needs a POSIX shell")
+    def test_a_conflict_stops_before_the_build_and_an_error_falls_back_to_it(self):
+        for app in APPS:
+            steps = yaml.safe_load((WORKFLOWS / f"publish-{app}-images.yml").read_text(
+                encoding="utf-8"))["jobs"]["build"]["steps"]
+            run = next(step["run"] for step in steps if step.get("id") == "existing")
+            for script, code, output in (("echo true", 0, "published=true\n"), ("echo false", 0, "published=false\n"),
+                                         ("exit 1", 0, "published=false\n"), ("exit 2", 1, "")):
+                with tempfile.TemporaryDirectory() as folder:
+                    fake = Path(folder) / "publisher/.github/scripts/image_published.sh"
+                    fake.parent.mkdir(parents=True)
+                    fake.write_text(script + "\n", encoding="utf-8")
+                    out = Path(folder) / "output"
+                    out.touch()
+                    result = subprocess.run(
+                        ["bash", "-e", "-c", run], cwd=folder, check=False, capture_output=True,
+                        env={**os.environ, "GITHUB_OUTPUT": str(out), "IMAGE": "x", "TREE": "y"})
+                    self.assertEqual((result.returncode, out.read_text(encoding="utf-8")), (code, output), app)
 
     def test_published_versions_are_neither_built_nor_pushed(self):
         for app, name in APPS.items():

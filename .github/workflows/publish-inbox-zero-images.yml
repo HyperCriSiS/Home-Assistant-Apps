@@ -82,7 +82,11 @@ jobs:
           TREE: ${{ steps.metadata.outputs.tree }}
         run: |
           published="$(bash publisher/.github/scripts/image_published.sh \
-            "$IMAGE" io.inbox-zero.source-tree "$TREE")" || published=false
+            "$IMAGE" io.inbox-zero.source-tree "$TREE")" || {
+            # Only a conflict is final; the publish job checks again after an error.
+            [[ $? -ne 2 ]] || exit 1
+            published=false
+          }
           echo "published=${published}" >> "$GITHUB_OUTPUT"
       # The base image is pulled with the workflow token, so the build does not
       # depend on the visibility of that package.

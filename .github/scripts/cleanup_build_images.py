@@ -19,6 +19,8 @@ PACKAGES = [f"{arch}-{app}" for app in ("trilium", "calibre-aio", "inbox-zero", 
 STAGING_TAG = re.compile(r"build-[0-9]+")
 # A failed publish job can still be rerun with the image of its build job.
 KEEP = timedelta(days=7)
+# The token shares its hourly request quota with every other workflow.
+MAX_DELETIONS = 200
 
 
 def stale(versions: list[dict], now: datetime) -> list[dict]:
@@ -38,12 +40,16 @@ def api(*args: str) -> str:
 def main() -> None:
     delete = "--delete" in sys.argv[1:]
     owner = os.environ["GITHUB_REPOSITORY_OWNER"]
+    remaining = MAX_DELETIONS
     for package in PACKAGES:
         path = f"users/{owner}/packages/container/{package}/versions"
         pages = json.loads(api("--paginate", "--slurp", f"{path}?per_page=100"))
         versions = [version for page in pages for version in page]
         old = stale(versions, datetime.now(timezone.utc))
         print(f"{package}: {len(old)} of {len(versions)} versions are stale staging images")
+        if delete:
+            old = old[:remaining]
+            remaining -= len(old)
         for version in old:
             print(f"  {'delete' if delete else 'would delete'} "
                   f"{', '.join(version['metadata']['container']['tags'])} ({version['updated_at']})")

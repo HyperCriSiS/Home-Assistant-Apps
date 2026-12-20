@@ -81,7 +81,11 @@ jobs:
           TREE: ${{ steps.metadata.outputs.tree }}
         run: |
           published="$(bash publisher/.github/scripts/image_published.sh \
-            "$IMAGE" io.calibre-aio.source-tree "$TREE")" || published=false
+            "$IMAGE" io.calibre-aio.source-tree "$TREE")" || {
+            # Only a conflict is final; the publish job checks again after an error.
+            [[ $? -ne 2 ]] || exit 1
+            published=false
+          }
           echo "published=${published}" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         if: steps.existing.outputs.published != 'true'
