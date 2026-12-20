@@ -72,7 +72,19 @@ jobs:
               print(f'{key}={value}')
           print('BUILD_ARGS')
           PY
+      # The Dev store sync runs for every App, so most runs find their version
+      # already published and have nothing to build.
+      - name: Skip the build when this exact source is already published
+        id: existing
+        env:
+          IMAGE: ghcr.io/hypercrisis/${{ matrix.arch }}-calibre-aio:${{ steps.metadata.outputs.version }}
+          TREE: ${{ steps.metadata.outputs.tree }}
+        run: |
+          published="$(bash publisher/.github/scripts/image_published.sh \
+            "$IMAGE" io.calibre-aio.source-tree "$TREE")" || published=false
+          echo "published=${published}" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
+        if: steps.existing.outputs.published != 'true'
         with:
           context: source/Calibre AIO
           load: true
@@ -84,6 +96,7 @@ jobs:
           cache-from: type=gha,scope=calibre-aio-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=calibre-aio-${{ matrix.arch }}
       - name: Real container acceptance and persistent restart
+        if: steps.existing.outputs.published != 'true'
         working-directory: source
         run: |
           trap 'docker rm -f calibre-aio-smoke >/dev/null 2>&1 || true' EXIT
@@ -91,6 +104,7 @@ jobs:
             -v "$PWD/Calibre AIO/tests:/aio-tests:ro" calibre-aio:test /aio-tests/container-smoke.sh
           timeout 600 bash 'Calibre AIO/tests/boot-smoke.sh'
       - name: Push tested staging image, never the install tag yet
+        if: steps.existing.outputs.published != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           ARCH: ${{ matrix.arch }}
@@ -130,23 +144,18 @@ jobs:
           version="$(sed -n 's/^version=//p' /tmp/metadata)"
           tree="$(sed -n 's/^tree=//p' /tmp/metadata)"
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          format='{{index .Config.Labels "io.calibre-aio.source-tree"}}'
           for arch in amd64 aarch64; do
             repo="ghcr.io/hypercrisis/${arch}-calibre-aio"
             candidate="${repo}:build-${GITHUB_RUN_ID}"
-            docker pull --platform "linux/${arch/aarch64/arm64}" "$candidate"
-            actual="$(docker inspect --format '{{index .Config.Labels "io.calibre-aio.source-tree"}}' "$candidate")"
-            [[ "$actual" == "$tree" ]] || { echo 'Source changed during build' >&2; exit 1; }
-            if existing_manifest="$(docker manifest inspect "${repo}:${version}" 2>&1)"; then
-              docker pull --platform "linux/${arch/aarch64/arm64}" "${repo}:${version}"
-              format='{{index .Config.Labels "io.calibre-aio.source-tree"}}'
-              existing="$(docker inspect --format "$format" "${repo}:${version}")"
-              [[ "$existing" == "$tree" ]] || { echo 'Refusing to replace an existing release' >&2; exit 1; }
-            elif grep -qiE 'manifest unknown|not found|no such manifest' <<< "$existing_manifest"; then
+            published="$(bash ../publisher/.github/scripts/image_published.sh \
+              "${repo}:${version}" io.calibre-aio.source-tree "$tree")"
+            if [[ "$published" != true ]]; then
+              docker pull --platform "linux/${arch/aarch64/arm64}" "$candidate"
+              actual="$(docker inspect --format "$format" "$candidate")"
+              [[ "$actual" == "$tree" ]] || { echo 'Source changed during build' >&2; exit 1; }
               docker tag "$candidate" "${repo}:${version}"
               docker push "${repo}:${version}"
-            else
-              # A registry or network error must never overwrite a release tag.
-              echo "Cannot check ${repo}:${version}: ${existing_manifest}" >&2; exit 1
             fi
             # Supervisor must be able to pull without a GitHub login.
             public_config="$(mktemp -d)"
