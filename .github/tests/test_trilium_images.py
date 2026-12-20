@@ -33,7 +33,7 @@ class TriliumImagesTest(unittest.TestCase):
             sorted(item['arch'] for item in publisher['jobs']['build']['strategy']['matrix']['include']),
             ['aarch64', 'amd64'])
         self.assertIn('DOCKER_CONFIG="$public_config" docker manifest inspect', text)
-        self.assertIn('Refusing to replace an existing release', text)
+        self.assertIn('publisher/.github/scripts/image_published.sh', text)
         self.assertIn('Source changed during build', text)
         self.assertIn('cancel-in-progress: false', text)
 

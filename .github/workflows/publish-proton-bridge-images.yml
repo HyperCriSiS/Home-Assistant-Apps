@@ -44,6 +44,10 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: publisher
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         if: inputs.bundle == ''
         with:
           ref: ${{ inputs.source_ref }}
@@ -68,7 +72,23 @@ jobs:
             || { echo 'config.yaml must advertise the published image' >&2; exit 1; }
           echo "version=${version}" >> "$GITHUB_OUTPUT"
           echo "tree=$(git rev-parse "HEAD:${APP_DIR}")" >> "$GITHUB_OUTPUT"
+      # The Dev store sync runs for every App, so most runs find their version
+      # already published and have nothing to build.
+      - name: Skip the build when this exact source is already published
+        id: existing
+        env:
+          IMAGE: ghcr.io/hypercrisis/${{ matrix.arch }}-proton-bridge:${{ steps.metadata.outputs.version }}
+          TREE: ${{ steps.metadata.outputs.tree }}
+        run: |
+          published="$(bash publisher/.github/scripts/image_published.sh \
+            "$IMAGE" io.proton-bridge.source-tree "$TREE")" || {
+            # Only a conflict is final; the publish job checks again after an error.
+            [[ $? -ne 2 ]] || exit 1
+            published=false
+          }
+          echo "published=${published}" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
+        if: steps.existing.outputs.published != 'true'
         with:
           context: source/Proton Bridge
           pull: true
@@ -83,8 +103,10 @@ jobs:
       # validate-proton-bridge.yml already checked this commit; this proves the
       # exact published artifact starts Bridge and answers on each runner.
       - name: Boot, restart on the same data and stop cleanly
+        if: steps.existing.outputs.published != 'true'
         run: bash "source/Proton Bridge/tests/smoke.sh" proton-bridge:test
       - name: Push tested staging image, never the install tag yet
+        if: steps.existing.outputs.published != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           ARCH: ${{ matrix.arch }}
@@ -98,6 +120,10 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: publisher
+          persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         if: inputs.bundle == ''
         with:
@@ -124,14 +150,12 @@ jobs:
           for arch in amd64 aarch64; do
             repo="ghcr.io/hypercrisis/${arch}-proton-bridge"
             candidate="${repo}:build-${GITHUB_RUN_ID}"
-            docker pull --platform "linux/${arch/aarch64/arm64}" "$candidate"
-            actual="$(docker inspect --format "$format" "$candidate")"
-            [[ "$actual" == "$tree" ]] || { echo 'Source changed during build' >&2; exit 1; }
-            if docker manifest inspect "${repo}:${version}" >/dev/null 2>&1; then
-              docker pull --platform "linux/${arch/aarch64/arm64}" "${repo}:${version}"
-              existing="$(docker inspect --format "$format" "${repo}:${version}")"
-              [[ "$existing" == "$tree" ]] || { echo 'Refusing to replace an existing release' >&2; exit 1; }
-            else
+            published="$(bash ../publisher/.github/scripts/image_published.sh \
+              "${repo}:${version}" io.proton-bridge.source-tree "$tree")"
+            if [[ "$published" != true ]]; then
+              docker pull --platform "linux/${arch/aarch64/arm64}" "$candidate"
+              actual="$(docker inspect --format "$format" "$candidate")"
+              [[ "$actual" == "$tree" ]] || { echo 'Source changed during build' >&2; exit 1; }
               docker tag "$candidate" "${repo}:${version}"
               docker push "${repo}:${version}"
             fi
