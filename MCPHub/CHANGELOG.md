@@ -1,7 +1,7 @@
 # Changelog
 
-## v2026.12.19.1-dev.379
+## v2026.12.21-dev.382
 
 ### Commits in this Dev build
 
-- No MCPHub-related commits in this range.
+- [`a548d79`](https://github.com/HyperCriSiS/Home-Assistant-Apps/commit/a548d79947dcdf8548526c9adca07e64c3a1bfe2) chore(mcphub): update upstream to 1.4.1 (#354)
