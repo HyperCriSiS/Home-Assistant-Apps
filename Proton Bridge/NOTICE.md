@@ -5,7 +5,7 @@ This Home Assistant wrapper includes third-party software.
 ## Proton Mail Bridge
 
 - Project: https://github.com/ProtonMail/proton-bridge
-- Version currently packaged: 3.27.2 (release tag commit 3e9f85aa3c676a573b64b1d90829970ded26dbfa)
+- Version currently packaged: 3.27.3 (release tag commit 4bc8b5de314532a03d5a02fedbed919adb8740eb)
 - License: GNU General Public License v3.0, see `LICENSE-PROTON-BRIDGE`
 - amd64 uses the binary from Proton's release package (GitHub release asset).
   aarch64 is compiled from the same release tag with Proton's `make build-nogui` target, the approach of
