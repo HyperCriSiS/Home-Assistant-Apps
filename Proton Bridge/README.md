@@ -7,7 +7,7 @@
 **Proton Mail over IMAP and SMTP for Home Assistant, on amd64 and aarch64.**
 
 [![Validate Proton Bridge](https://github.com/HyperCriSiS/Home-Assistant-Apps/actions/workflows/validate-proton-bridge.yml/badge.svg?branch=main)](https://github.com/HyperCriSiS/Home-Assistant-Apps/actions/workflows/validate-proton-bridge.yml)
-[![Proton Mail Bridge version](https://img.shields.io/badge/Proton%20Mail%20Bridge-3.27.2-6D4AFF)](https://github.com/ProtonMail/proton-bridge/releases/tag/v3.27.2)
+[![Proton Mail Bridge version](https://img.shields.io/badge/Proton%20Mail%20Bridge-3.27.3-6D4AFF)](https://github.com/ProtonMail/proton-bridge/releases/tag/v3.27.3)
 ![Architecture amd64](https://img.shields.io/badge/amd64-supported-success)
 ![Architecture aarch64](https://img.shields.io/badge/aarch64-supported-success)
 ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-App-41BDF5?logo=homeassistant&logoColor=white)
