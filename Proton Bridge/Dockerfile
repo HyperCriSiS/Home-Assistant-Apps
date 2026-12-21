@@ -10,9 +10,9 @@
 # three values (sha256 of the release .deb, commit of the release tag) and add
 # a changelog entry. Debian packages are not version pinned (DL3008): the
 # pinned base images fix the release and its security updates apply.
-ARG BRIDGE_VERSION=3.27.2
-ARG BRIDGE_COMMIT=3e9f85aa3c676a573b64b1d90829970ded26dbfa
-ARG BRIDGE_DEB_SHA256=cf08332dcc4a332c3592476855e2007e6daadbcdac11fab6af83470a3255a8dc
+ARG BRIDGE_VERSION=3.27.3
+ARG BRIDGE_COMMIT=4bc8b5de314532a03d5a02fedbed919adb8740eb
+ARG BRIDGE_DEB_SHA256=ebdb6a5a7fbe0671e474f9be313c973efef13087fab8441ad89021fa90d8e789
 
 # The release source, checked against the pinned commit. aarch64 compiles it;
 # both architectures take the gRPC interface definition for the web UI from it.

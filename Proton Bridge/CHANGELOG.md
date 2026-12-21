@@ -1,5 +1,11 @@
 # Changelog
 
+## v2026.12.21
+
+### Changed
+
+- Updated Proton Mail Bridge from 3.27.2 to 3.27.3. See the [release notes](https://github.com/ProtonMail/proton-bridge/releases/tag/v3.27.3).
+
 ## v2026.12.14.1
 
 ### Added
