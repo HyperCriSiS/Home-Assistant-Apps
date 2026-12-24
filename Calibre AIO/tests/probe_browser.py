@@ -19,6 +19,9 @@ Path(site, 'index.html').write_text(
 handler = partial(SimpleHTTPRequestHandler, directory=site)
 server = ThreadingHTTPServer(('127.0.0.1', 0), handler)
 threading.Thread(target=server.serve_forever, daemon=True).start()
-html = get_bypassed_page(f'http://127.0.0.1:{server.server_port}/')
+url = f'http://127.0.0.1:{server.server_port}/'
+# Shelfmark only lets the bypass browser reach a loopback address configured as a mirror.
+os.environ['OCEANOFPDF_MIRROR_URLS'] = url
+html = get_bypassed_page(url)
 assert html and 'Calibre AIO browser probe' in html, 'Internal browser returned no page'
 print('Internal Shelfmark browser loaded a page as the service user')
