@@ -14,7 +14,7 @@ Packaged versions are pinned in `upstream.json`.
 ## Shelfmark
 
 - Project: https://github.com/calibrain/shelfmark
-- Version currently packaged: v1.9.0
+- Version currently packaged: v1.9.1
 - License: MIT, see `LICENSE-SHELFMARK`
 
 ## Calibre
