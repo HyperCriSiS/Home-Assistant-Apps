@@ -46,7 +46,16 @@ when every gate passes:
    commit. A failing stable validation after the merge opens a revert PR and an
    issue; the revert is never merged automatically.
 
-Major upstream versions and any other change (adapters, Dockerfile, Calibre,
+A new CWA major version (for example 5.0) is never proposed automatically,
+because it can replace the web interface our adapters and theme build on. The
+update run prints a warning, keeps following the pinned CWA major and still
+updates Shelfmark. Adopt the major on a branch with
+`update --component cwa --cwa-version vX.Y.Z` together with the adapter changes;
+later releases of that major are automatic again. The release to `main` waits
+for the owner's approval, whoever committed the update. Shelfmark majors are
+proposed like any other release.
+
+A CWA major and any other change (adapters, Dockerfile, Calibre,
 kepubify or Python pins) stay on the manual release PR (`promote.yml`, app
 `calibre`) after the live HAOS checks in [TESTING.md](TESTING.md). Enable
 automatic promotion with the repository variable `CALIBRE_AUTO_PROMOTE=true`;

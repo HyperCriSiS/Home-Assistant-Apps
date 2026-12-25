@@ -58,6 +58,8 @@ jobs:
             Calibre AIO/build.yaml
             Calibre AIO/config.yaml
             Calibre AIO/CHANGELOG.md
+            Calibre AIO/README.md
+            Calibre AIO/NOTICE.md
       - name: Validate the proposed combination on both architectures
         if: contains(fromJSON('["created", "updated"]'), steps.proposal.outputs.pull-request-operation)
         env:
