@@ -118,8 +118,9 @@ class ContentTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "App version"):
             mod.check_content(STABLE, same)
 
-    def test_major_update_is_automatic(self):
-        mod.check_content(STABLE, bumped(cwa="v5.0.0"))
+    def test_shelfmark_major_update_is_automatic(self):
+        # A new CWA major never gets here on its own: upstreams.py does not propose it.
+        mod.check_content(STABLE, bumped(shelfmark="v2.0.0"))
 
 
 class GateTests(unittest.TestCase):

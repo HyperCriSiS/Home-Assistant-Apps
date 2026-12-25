@@ -95,6 +95,33 @@ class UpstreamUpdateTest(unittest.TestCase):
             self.assertEqual(upstreams.latest('cwa', known), known)
         self.assertEqual(request.call_count, 2)
 
+    @staticmethod
+    def github(cwa, shelfmark):
+        """Serve these latest releases, any commit and any archive."""
+        def request(url, github=False):
+            if url.endswith('.tar.gz'):
+                return io.BytesIO(b'archive')
+            if '/commits/' in url:
+                return io.BytesIO(json.dumps({'sha': 'f' * 40}).encode())
+            return io.BytesIO(json.dumps({'tag_name': cwa if 'Calibre-Web' in url else shelfmark}).encode())
+        return patch.object(upstreams, 'request', side_effect=request)
+
+    def test_new_cwa_major_waits_for_an_explicit_version(self):
+        known = upstreams.load_manifest()
+        with self.github('v99.0.0', 'v99.0.0'):
+            self.assertEqual(upstreams.latest('cwa', known['cwa']), known['cwa'])
+            self.assertEqual(upstreams.release('cwa', 'v99.0.0', known['cwa'])['version'], 'v99.0.0')
+            self.assertEqual(upstreams.latest('shelfmark', known['shelfmark'])['version'], 'v99.0.0')
+
+    def test_new_cwa_major_does_not_block_shelfmark_updates(self):
+        data = upstreams.load_manifest()
+        with (self.github('v99.0.0', 'v1.99.0'), patch.object(upstreams, 'check_chromium'),
+              patch.object(sys, 'argv', ['upstreams', 'update'])):
+            upstreams.main()
+        updated = upstreams.load_manifest()
+        self.assertEqual(updated['cwa'], data['cwa'])
+        self.assertEqual(updated['shelfmark']['version'], 'v1.99.0')
+
     def test_downgrade_is_rejected_without_file_changes(self):
         data = upstreams.load_manifest()
         with (patch.object(upstreams, 'latest', lambda name, known=None: dict(data[name], version='v0.0.1')),

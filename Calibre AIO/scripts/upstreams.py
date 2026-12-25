@@ -156,6 +156,10 @@ def request(url, github=False):
     return urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=60)
 
 
+def major(version):
+    return int(version.lstrip('v').split('.')[0])
+
+
 def latest(name, known=None):
     return release(name, None, known)
 
@@ -172,6 +176,11 @@ def release(name, tag, known=None):
     if (info.get('draft') or info.get('prerelease') or tag not in (None, version)
             or not re.fullmatch(r'v?\d+\.\d+\.\d+', version)):
         raise ValueError('Only stable version tags are eligible')
+    # A new CWA major replaces the web interface our adapters build on. Stay on
+    # the pinned release until a maintainer adopts it with --cwa-version.
+    if name == 'cwa' and tag is None and known and major(version) > major(known['version']):
+        print(f'::warning::CWA {version} is a new major version; adopt it manually with --cwa-version')
+        return dict(known)
     with request(f'https://api.github.com/repos/{repository}/commits/{version}', True) as response:
         commit = json.load(response)['sha']
     if not re.fullmatch(r'[0-9a-f]{40}', commit):
