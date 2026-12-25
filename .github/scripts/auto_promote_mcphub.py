@@ -28,6 +28,7 @@ RELEASE_AGE = 0  # a stable upstream or tunnel-client release qualifies at once
 SOAK = 3 * HOUR  # manual work must have been on the development store this long
 # Last jobs of the validate-*.yml and HAOS workflows; they start the next step.
 FOLLOW_UP_JOBS = frozenset({"request-merge", "request-release"})
+STOP_STEP = "Stop for the owner"  # step of repair-app-updates.yml
 COOLDOWN = 0  # no minimum distance to the previous stable MCPHub release
 ALLOWED_FILES = frozenset({
     "MCPHub/CHANGELOG.md",
@@ -249,11 +250,12 @@ def jobs_state(jobs: list[dict]) -> str:
     The follow-up job starts the gate that asks, so its run is never completed yet.
     """
     started = any(j.get("name") in FOLLOW_UP_JOBS and j.get("status") in {"in_progress", "completed"}
-                  for j in jobs)
+                  and j.get("conclusion") != "skipped" for j in jobs)
     others = [j for j in jobs if j.get("name") not in FOLLOW_UP_JOBS]
     if not started or any(j.get("status") != "completed" for j in others):
         return "running"
-    return "success" if all(j.get("conclusion") in {"success", "skipped"} for j in others) else "failed"
+    results = {j.get("conclusion") for j in others}
+    return "success" if "success" in results and results <= {"success", "skipped"} else "failed"
 
 
 def ci_state(repository: str, workflow: str, predicate) -> str:
@@ -280,12 +282,20 @@ def validated(sha: str, branch: str):
 
 
 def check_agent(repository: str, now: float, arrived: float, dev: str, app: str) -> None:
-    """An agent that stopped on this commit is asked again after a day, not hourly."""
-    stopped = latest_run(repository, "repair-app-updates.yml",
-                         lambda r: r.get("display_title") == f"Repair App updates {app}")
-    started = timestamp(stopped["created_at"]) if stopped else 0
-    if (stopped and stopped.get("conclusion") == "failure"
-            and started > arrived and now - started < 24 * HOUR):
+    """Ask the agent once: not while it works, and only a day after it stopped for the owner."""
+    latest = latest_run(repository, "repair-app-updates.yml",
+                        lambda r: r.get("display_title") == f"Repair App updates {app}")
+    if latest is None:
+        return
+    if latest.get("status") != "completed":
+        raise Skip(f"The release agent is already asked to release {dev}")
+    started = timestamp(latest["created_at"])
+    if latest.get("conclusion") != "failure" or started <= arrived or now - started >= 24 * HOUR:
+        return
+    # Any other failure (usage limit, network) is retried by the next gate.
+    jobs = api(f"repos/{repository}/actions/runs/{latest['id']}/jobs?per_page=100").get("jobs", [])
+    if any(step.get("name") == STOP_STEP and step.get("conclusion") == "failure"
+           for job in jobs for step in job.get("steps", [])):
         raise Skip(f"The release agent stopped on {dev} less than a day ago")
 
 

@@ -87,8 +87,11 @@ class GateTests(unittest.TestCase):
         self.assertEqual(self.run_gate("success", newest=NOW - 60)["action"], "promote")
 
     def test_stopped_agent_is_not_asked_again_at_once(self):
-        stopped = {"conclusion": "failure", "created_at": "2027-01-15T07:00:00Z"}
-        with self.assertRaisesRegex(mod.Skip, "less than a day"):
+        stopped = {"id": 9, "status": "completed", "conclusion": "failure",
+                   "created_at": "2027-01-15T07:00:00Z"}
+        jobs = {"jobs": [{"steps": [{"name": mod.shared.STOP_STEP, "conclusion": "failure"}]}]}
+        with patch.object(mod.shared, "api", return_value=jobs), \
+             self.assertRaisesRegex(mod.Skip, "less than a day"):
             self.run_gate("success", newest=NOW - 2 * 3600, agent=stopped)
 
     def test_release_must_still_match_github(self):

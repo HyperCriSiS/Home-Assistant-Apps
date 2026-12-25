@@ -92,7 +92,12 @@ class RepairWorkflowTests(unittest.TestCase):
 
     def test_agent_checks_upstream_issues_and_tells_users_what_to_do(self):
         self.assertIn("search the issues", self.text)
-        self.assertIn("### Upgrade notes", self.text)
+        self.assertIn("plain bullet points under ### Upgrade notes", self.text)
+
+    def test_skipped_runs_never_replace_a_waiting_release(self):
+        group = self.workflow["concurrency"]["group"]
+        self.assertIn("workflow_run.conclusion != 'failure'", group)
+        self.assertIn("github.run_id", group)
 
     def test_agent_accepts_releases_dispatched_by_the_gates(self):
         steps = [step for job in self.workflow["jobs"].values() for step in job.get("steps", [])

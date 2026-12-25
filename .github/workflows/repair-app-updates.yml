@@ -52,8 +52,12 @@ permissions:
 # A request dropped from the single pending slot is sent again by the next
 # hourly gate or scan; merges use --match-head-commit, so a race with
 # merge-due-updates.yml cannot merge an untested head.
+# Skipped runs (a listed workflow that passed) get their own group, so they
+# never push a waiting release out of the pending slot.
 concurrency:
-  group: repair-app-updates
+  group: >-
+    ${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion != 'failure'
+    && format('repair-skip-{0}', github.run_id) || 'repair-app-updates' }}
   cancel-in-progress: false
 
 jobs:
@@ -233,7 +237,7 @@ jobs:
                When users must act or lose a way back (clients that must be
                updated together with the server, a database migration that older
                versions cannot open, a changed default), say so in one or two
-               plain sentences under ### Upgrade notes of the new version in
+               plain bullet points under ### Upgrade notes of the new version in
                <App>/CHANGELOG.md, in the PR of step 2. For MCPHub use the same
                kind of PR against dev-mcphub before step 3; promote.yml keeps it.
             2. Calibre AIO, Trilium and Proton Bridge: tidy <App>/CHANGELOG.md on a short-lived
@@ -245,6 +249,8 @@ jobs:
                upstream versions. Skip the PR when nothing needs to change. Pushes
                with this token start no workflows: dispatch the App validation on
                the branch, wait for green, then gh pr merge --squash --delete-branch.
+               After any merge into dev-<app>, dispatch the App validation on
+               dev-<app> too and wait for green: promote.yml requires it.
                MCPHub: leave the changelog to promote.yml, which consolidates it on
                the release candidate; review its result in step 4.
             3. Run gh workflow run promote.yml -f app=<app> and wait for it. It
