@@ -2,8 +2,8 @@
 """Fail-closed gates for promoting bot-only Proton Bridge updates to main.
 
 Only Proton Mail Bridge release bumps produced by the trusted Update Proton
-Bridge workflow may be promoted automatically, 3 hours after the newest one
-reached dev-proton-bridge. Anything else on dev-proton-bridge goes to the release
+Bridge workflow may be promoted automatically, as soon as they are validated on
+dev-proton-bridge. Anything else on dev-proton-bridge goes to the release
 agent for review once it has been there 3 hours and validated.
 
 Invoked only by the trusted main-branch workflow. Never execute this helper
@@ -31,8 +31,6 @@ Skip, api, ci_state, gh, git, show, wait_for = (
 )
 
 DEV, MAIN, APP = "dev-proton-bridge", "main", "Proton Bridge"
-HOUR = 3600
-SOAK = 3 * HOUR  # newest update must have been on dev-proton-bridge this long
 WORKFLOW = "validate-proton-bridge.yml"
 TITLE = "release(proton-bridge): automated update release"
 ALLOWED_FILES = frozenset(updater.UPDATE_FILES)
@@ -134,8 +132,7 @@ def gate(repository: str, now: float) -> dict[str, str]:
     # The pinned commit and package checksum must still be what GitHub publishes.
     if updater.resolve(upstream) != (new["commit"], new["sha256"]):
         raise ValueError(f"Proton Mail Bridge {upstream} no longer matches its pinned commit or checksum")
-    if now - newest < SOAK:
-        raise Skip(f"Newest update has been on dev-proton-bridge for less than {SOAK // HOUR} hours")
+    shared.check_agent(repository, now, newest, DEV, "proton-bridge")
 
     result = {"main_sha": main_sha, "dev_sha": dev_sha, "upstream": upstream, "action": "promote"}
     validation = ci_state(repository, WORKFLOW, shared.validated(dev_sha, DEV))
@@ -155,8 +152,8 @@ def merge(repository: str, main_sha: str, dev_sha: str, upstream: str) -> str:
     if pr is None:
         url = gh("pr", "create", "--repo", repository, "--base", MAIN, "--head", DEV,
                  "--title", TITLE, "--body",
-                 f"Bot-only Proton Mail Bridge update to {upstream}, merged automatically 3 hours after "
-                 "it reached dev-proton-bridge once all gates pass. Label: hold stops it.")
+                 f"Bot-only Proton Mail Bridge update to {upstream}, merged automatically once "
+                 "it is on dev-proton-bridge and all gates pass. Label: hold stops it.")
         pr = api(f"repos/{repository}/pulls/{url.rstrip('/').rsplit('/', 1)[-1]}")
         if pr.get("head", {}).get("sha") != dev_sha:
             raise Skip("dev-proton-bridge moved while opening the release pull request")

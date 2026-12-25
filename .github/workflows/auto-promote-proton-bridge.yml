@@ -3,8 +3,9 @@ name: Auto-promote Proton Bridge updates
 
 # Promotes dev-proton-bridge to main only when it contains nothing but
 # automated Proton Mail Bridge release bumps that passed every gate in
-# .github/scripts/auto_promote_proton_bridge.py, 3 hours after the newest one
-# reached dev-proton-bridge. Everything else stays manual.
+# .github/scripts/auto_promote_proton_bridge.py. validate-proton-bridge.yml starts
+# this gate as soon as an update is validated on dev-proton-bridge; the schedule
+# is the fallback. Everything else stays manual.
 # main installs prebuilt images, so both release tags are built, tested and
 # published from the gated commit before the merge; a missing tag stops it.
 # Pause at any time: set the repository variable PROTON_BRIDGE_AUTO_PROMOTE=false
