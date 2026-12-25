@@ -11,8 +11,8 @@ the following hold:
 * its HEAD tree is exactly what the trusted updater on main produces from the
   current development branch (no other file or byte may differ);
 * the full App validation passed for that exact HEAD commit;
-* the PR has been open for at least DELAY (none: upstream age and the soak
-  before the release to main are checked by the auto-promote gates).
+* the PR has been open for at least DELAY (none: upstream age and
+  manual work are checked by the auto-promote gates).
 
 A PR that fell behind its base is regenerated from the current base with the
 original PR date and validated again. Merging stays fail-closed: anything
@@ -39,7 +39,6 @@ from urllib.parse import quote
 
 HOUR = 3600
 DELAY = 0  # a validated update PR reaches dev at once
-REQUEST_MERGE_JOB = "request-merge"  # last job of the validate-*.yml workflows
 BOT = "github-actions[bot]"
 HOLD = "hold"
 SCRIPTS = Path(__file__).resolve().parent
@@ -57,6 +56,7 @@ tunnel = load("update_mcphub_tunnel_clients", "update-mcphub-tunnel-clients.py")
 trilium = load("update_trilium", "update_trilium.py")
 inbox_zero = load("update_inbox_zero", "update_inbox_zero.py")
 proton_bridge = load("update_proton_bridge", "update_proton_bridge.py")
+shared = load("auto_promote_mcphub", "auto_promote_mcphub.py")
 
 
 class Kind(NamedTuple):
@@ -267,13 +267,7 @@ def validation_state(repository: str, kind: Kind, branch: str, sha: str) -> str:
         # The last job of a dispatched validation starts this run, so judge the
         # run by its other jobs once that job exists (all it needs are done).
         jobs = api(f"repos/{repository}/actions/runs/{latest['id']}/jobs?per_page=100").get("jobs", [])
-        started = any(j.get("name") == REQUEST_MERGE_JOB and j.get("status") in {"in_progress", "completed"}
-                      for j in jobs)
-        others = [j for j in jobs if j.get("name") != REQUEST_MERGE_JOB]
-        if not started or any(j.get("status") != "completed" for j in others):
-            return "running"
-        ok = all(j.get("conclusion") in {"success", "skipped"} for j in others)
-        return "success" if ok else "failed"
+        return shared.jobs_state(jobs)
     return "success" if latest.get("conclusion") == "success" else "failed"
 
 

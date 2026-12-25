@@ -3,8 +3,7 @@ name: Propose Calibre AIO upstream updates
 # Opens one pull request per CWA/Shelfmark combination against dev-calibre.
 # merge-due-updates.yml merges it as soon as it matches the trusted updater
 # byte for byte and the full validation passed; auto-promote-calibre.yml
-# releases it to main once the upstream releases are 24 hours old and the
-# update has been on dev-calibre for 3 hours. Label a PR "hold" to stop it.
+# releases it to main once it is validated on dev-calibre. Label a PR "hold" to stop it.
 
 on:
   schedule:
