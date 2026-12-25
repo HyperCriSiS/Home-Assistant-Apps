@@ -1,5 +1,21 @@
 [
   {
+    "revision": 394,
+    "version": "v2026.12.25-dev.394",
+    "source_sha": "710bdf22756554bf1feef880e085379e2f651102",
+    "baseline": false,
+    "commits": [
+      {
+        "sha": "710bdf22756554bf1feef880e085379e2f651102",
+        "subject": "Merge remote-tracking branch 'origin/main' into dev-mcphub"
+      },
+      {
+        "sha": "cba822ef33a2373c7450de8c6f18dbcea59381e9",
+        "subject": "ci: release validated upstream updates to main without a waiting time (#367)"
+      }
+    ]
+  },
+  {
     "revision": 392,
     "version": "v2026.12.25-dev.392",
     "source_sha": "89c4b3542316996535265b078183b925bf3326fe",
