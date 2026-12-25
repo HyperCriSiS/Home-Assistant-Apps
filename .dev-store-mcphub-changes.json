@@ -1,5 +1,25 @@
 [
   {
+    "revision": 392,
+    "version": "v2026.12.25-dev.392",
+    "source_sha": "89c4b3542316996535265b078183b925bf3326fe",
+    "baseline": false,
+    "commits": [
+      {
+        "sha": "89c4b3542316996535265b078183b925bf3326fe",
+        "subject": "chore(mcphub): update upstream to 1.4.2 (#365)"
+      },
+      {
+        "sha": "4a33c8a3ad258910ff5f56d11ddea7719d01f1f4",
+        "subject": "release(mcphub): validated candidate (#360)"
+      },
+      {
+        "sha": "44b34573a34524d3ca145d5b27e4bdaa45ebb18a",
+        "subject": "Merge remote-tracking branch 'origin/main' into dev-mcphub"
+      }
+    ]
+  },
+  {
     "revision": 382,
     "version": "v2026.12.21-dev.382",
     "source_sha": "a548d79947dcdf8548526c9adca07e64c3a1bfe2",
