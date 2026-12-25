@@ -512,3 +512,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run merge-due-updates.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+  # A bot update validated on dev-mcphub goes straight to the release gate.
+  request-release:
+    needs: validate
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref_name == 'dev-mcphub' }}
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    permissions:
+      actions: write
+    steps:
+      - name: Start the release gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run auto-promote-mcphub.yml --repo "$GITHUB_REPOSITORY" --ref main
