@@ -156,8 +156,28 @@ def request(url, github=False):
     return urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=60)
 
 
+def number(version):
+    return tuple(map(int, version.lstrip('v').split('.')))
+
+
+def major(version):
+    return number(version)[0]
+
+
 def latest(name, known=None):
-    return release(name, None, known)
+    if name != 'cwa' or not known:
+        return release(name, None, known)
+    # A new CWA major replaces the web interface our adapters build on. Follow
+    # the pinned major until a maintainer adopts the next one with --cwa-version.
+    with request(f'https://api.github.com/repos/{REPOSITORIES[name]}/releases?per_page=100', True) as response:
+        versions = [item['tag_name'] for item in json.load(response)
+                    if not item.get('draft') and not item.get('prerelease')
+                    and re.fullmatch(r'v?\d+\.\d+\.\d+', item['tag_name'])]
+    newest = max(versions, key=number, default=known['version'])
+    if major(newest) > major(known['version']):
+        print(f'::warning::CWA {newest} is a new major version; only a maintainer adopts it')
+    same = [version for version in versions if major(version) == major(known['version'])]
+    return release(name, max([known['version'], *same], key=number), known)
 
 
 def release(name, tag, known=None):
@@ -229,8 +249,7 @@ def main():
                     if candidate != data[name]:
                         raise ValueError('Pinned release provenance changed: ' + name)
                 else:
-                    if tuple(map(int, candidate['version'].lstrip('v').split('.'))) <= tuple(
-                            map(int, data[name]['version'].lstrip('v').split('.'))):
+                    if number(candidate['version']) <= number(data[name]['version']):
                         raise ValueError('Refusing an upstream downgrade: ' + name)
                     if name == 'shelfmark':
                         check_chromium(candidate['commit'])

@@ -5,7 +5,8 @@ Bot updates (squash merges of PRs by github-actions[bot]) and main syncs are
 released by the automation on their own. Any other unreleased commit on
 dev-<app> needs the owner's approval: the owner removes the label hold from the
 release PR after the newest such commit reached dev-<app>. A later manual commit
-needs a new approval; later bot updates do not.
+needs a new approval; later bot updates do not. A commit that moves Calibre AIO
+to a new CWA major version always counts as manual work, whoever made it.
 
 Prints one word for repair-app-updates.yml:
   release  nothing needs approval, or the owner approved: hand the release to the agent
@@ -39,8 +40,17 @@ def api(endpoint: str):
     return json.loads(gh("api", endpoint))
 
 
+def adopts_cwa_major(sha: str) -> bool:
+    before, after = (
+        int(json.loads(git("show", f"{revision}:Calibre AIO/upstream.json"))["cwa"]["version"]
+            .lstrip("v").split(".")[0])
+        for revision in (f"{sha}^", sha)
+    )
+    return after > before
+
+
 def newest_manual_commit(app: str, *seen: str | None) -> float | None:
-    """Committer time of the newest unreleased dev-<app> commit that is not a bot commit.
+    """Committer time of the newest unreleased dev-<app> commit that needs approval.
 
     Releases are squash merges, so released dev commits never become ancestors
     of main; release_baseline() finds where everything was released. Merge
@@ -54,9 +64,10 @@ def newest_manual_commit(app: str, *seen: str | None) -> float | None:
     main_sha, dev_sha = git("rev-parse", "origin/main"), git("rev-parse", f"origin/{dev}")
     baseline = release_baseline(main_sha, dev_sha, f"Merge remote-tracking branch 'origin/main' into {dev}")
     excluded = [f"^{baseline}", f"^{main_sha}"] + [f"^{sha}" for sha in seen if sha]
-    log = git("log", "--no-merges", "--format=%ae %ct", dev_sha, *excluded)
-    times = [float(line.split()[1]) for line in log.splitlines() if line.split()[0] != BOT_EMAIL]
-    return max(times, default=None)
+    log = git("log", "--no-merges", "--format=%ae %ct %H", dev_sha, *excluded)
+    commits = [line.split() for line in log.splitlines()]
+    return max((float(when) for email, when, sha in commits
+                if email != BOT_EMAIL or (app == "calibre" and adopts_cwa_major(sha))), default=None)
 
 
 def decide(newest: float | None, pr: dict | None, events: list[dict], owner: str) -> str:
