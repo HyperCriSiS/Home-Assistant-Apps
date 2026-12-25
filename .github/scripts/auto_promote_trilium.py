@@ -2,7 +2,7 @@
 """Fail-closed gates for promoting bot-only Trilium updates from dev-trilium to main.
 
 Only Trilium version bumps produced by the trusted Update Trilium workflow may
-be promoted automatically, 3 hours after the newest one reached dev-trilium.
+be promoted automatically, as soon as they are validated on dev-trilium.
 Anything else on dev-trilium goes to the release agent for review once it has
 been there 3 hours and validated.
 
@@ -30,9 +30,7 @@ Skip, api, ci_state, gh, git, show, wait_for = (
 )
 
 DEV, MAIN, APP = "dev-trilium", "main", "TriliumNext Notes"
-HOUR = 3600
 RELEASE_AGE = 0  # minimum age of a new Trilium release
-SOAK = 3 * HOUR  # newest update must have been on dev-trilium this long
 WORKFLOW = "validate.yml"
 TITLE = "release(trilium): automated update release"
 ALLOWED_FILES = frozenset({
@@ -140,8 +138,7 @@ def gate(repository: str, now: float, haos_required: bool) -> dict[str, str]:
         api(f"repos/TriliumNext/Trilium/releases/tags/{quote(upstream, safe='')}"),
         now, "Trilium release",
     )
-    if now - newest < SOAK:
-        raise Skip(f"Newest update has been on dev-trilium for less than {SOAK // HOUR} hours")
+    shared.check_agent(repository, now, newest, DEV, "trilium")
 
     result = {"main_sha": main_sha, "dev_sha": dev_sha, "upstream": upstream, "action": "promote"}
     validation = ci_state(repository, WORKFLOW, shared.validated(dev_sha, DEV))
@@ -166,8 +163,8 @@ def merge(repository: str, main_sha: str, dev_sha: str, upstream: str) -> str:
     if pr is None:
         url = gh("pr", "create", "--repo", repository, "--base", MAIN, "--head", DEV,
                  "--title", TITLE, "--body",
-                 f"Bot-only Trilium update to {upstream}, merged automatically 3 hours after it "
-                 "reached dev-trilium once all gates pass. Label: hold stops it.")
+                 f"Bot-only Trilium update to {upstream}, merged automatically once it "
+                 "is on dev-trilium and all gates pass. Label: hold stops it.")
         pr = api(f"repos/{repository}/pulls/{url.rstrip('/').rsplit('/', 1)[-1]}")
         if pr.get("head", {}).get("sha") != dev_sha:
             raise Skip("dev-trilium moved while opening the release pull request")

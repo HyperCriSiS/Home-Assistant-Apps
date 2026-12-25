@@ -2,7 +2,7 @@
 """Fail-closed gates for promoting bot-only Calibre AIO updates from dev-calibre to main.
 
 Only CWA/Shelfmark pin updates produced by the trusted Calibre AIO updater may
-be promoted automatically, 3 hours after the newest one reached dev-calibre.
+be promoted automatically, as soon as they are validated on dev-calibre.
 Anything else on dev-calibre goes to the release agent for review once it has
 been there 3 hours and validated.
 
@@ -37,8 +37,6 @@ Skip, api, ci_state, gh, git, show, wait_for = (
 )
 
 DEV, MAIN, APP = "dev-calibre", "main", "Calibre AIO"
-HOUR = 3600
-SOAK = 3 * HOUR  # newest update must have been on dev-calibre this long
 WORKFLOW = "validate-calibre-aio.yml"
 TITLE = "release(calibre): automated update release"
 COMPONENTS = {"cwa": "CWA", "shelfmark": "Shelfmark"}
@@ -159,8 +157,7 @@ def gate(repository: str, now: float) -> dict[str, str]:
             api(f"repos/{upstreams.REPOSITORIES[name]}/releases/tags/{quote(version, safe='')}"),
             now, f"{COMPONENTS[name]} release",
         )
-    if now - newest < SOAK:
-        raise Skip(f"Newest update has been on dev-calibre for less than {SOAK // HOUR} hours")
+    shared.check_agent(repository, now, newest, DEV, "calibre")
 
     result = {"main_sha": main_sha, "dev_sha": dev_sha, "summary": summary(bumps), "action": "promote"}
     validation = ci_state(repository, WORKFLOW, shared.validated(dev_sha, DEV))
@@ -180,8 +177,8 @@ def merge(repository: str, main_sha: str, dev_sha: str, update: str) -> str:
     if pr is None:
         url = gh("pr", "create", "--repo", repository, "--base", MAIN, "--head", DEV,
                  "--title", TITLE, "--body",
-                 f"Bot-only Calibre AIO update ({update}), merged automatically 3 hours after it "
-                 "reached dev-calibre once all gates pass. Label: hold stops it.")
+                 f"Bot-only Calibre AIO update ({update}), merged automatically once it "
+                 "is on dev-calibre and all gates pass. Label: hold stops it.")
         pr = api(f"repos/{repository}/pulls/{url.rstrip('/').rsplit('/', 1)[-1]}")
         if pr.get("head", {}).get("sha") != dev_sha:
             raise Skip("dev-calibre moved while opening the release pull request")

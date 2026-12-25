@@ -3,8 +3,8 @@ name: Auto-promote Trilium updates
 
 # Promotes dev-trilium to main only when it contains nothing but automated
 # Trilium version bumps that passed every gate in
-# .github/scripts/auto_promote_trilium.py, 3 hours after the newest one
-# reached dev-trilium. Everything else stays manual.
+# .github/scripts/auto_promote_trilium.py. validate.yml starts this gate as soon
+# as an update is validated on dev-trilium; the schedule is the fallback. Everything else stays manual.
 # main installs prebuilt images, so both release tags are built, tested and
 # published from the gated commit before the merge; a missing tag stops it.
 # Pause at any time: set the repository variable TRILIUM_AUTO_PROMOTE=false
