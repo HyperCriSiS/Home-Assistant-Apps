@@ -3,7 +3,8 @@ name: Auto-promote MCPHub updates
 
 # Promotes dev-mcphub to main only when it contains nothing but automated
 # MCPHub upstream / OpenAI tunnel-client version bumps that passed every gate
-# in .github/scripts/auto_promote_mcphub.py. Everything else stays manual.
+# in .github/scripts/auto_promote_mcphub.py. validate-mcphub.yml and the HAOS test
+# start this gate as soon as they pass; the schedule is the fallback. Everything else stays manual.
 # Pause at any time: set the repository variable MCPHUB_AUTO_PROMOTE=false
 # or label the MCPHub release pull request "hold".
 

@@ -4,6 +4,7 @@ import os
 import subprocess
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -200,10 +201,51 @@ class CiTests(unittest.TestCase):
     def test_latest_run_decides(self):
         runs = [
             {"head_sha": "s", "status": "completed", "conclusion": "failure", "created_at": "1"},
-            {"head_sha": "s", "status": "in_progress", "conclusion": None, "created_at": "2"},
+            {"id": 1, "head_sha": "s", "status": "in_progress", "conclusion": None, "created_at": "2"},
         ]
         with patch.object(mod, "api", return_value={"workflow_runs": runs}):
             self.assertEqual(mod.ci_state(REPO, "w", lambda r: True), "running")
+
+    def test_run_that_starts_the_gate_counts_before_it_completes(self):
+        run = {"id": 9, "status": "in_progress", "conclusion": None, "created_at": "1"}
+        done = {"name": "validate", "status": "completed", "conclusion": "success"}
+        request = {"name": "request-release", "status": "in_progress", "conclusion": None}
+        for jobs, expected in (([done, request], "success"),
+                               ([{**done, "conclusion": "failure"}, request], "failed"),
+                               ([{**done, "status": "in_progress"}, request], "running"),
+                               ([done], "running"),
+                               ([done, {**request, "status": "completed", "conclusion": "skipped"}], "running"),
+                               ([{**done, "conclusion": "skipped"}, request], "failed")):
+            with self.subTest(expected=expected), patch.object(mod, "api", side_effect=lambda endpoint: (
+                    {"jobs": jobs} if "/runs/9/jobs" in endpoint else {"workflow_runs": [run]})):
+                self.assertEqual(mod.ci_state(REPO, "w", lambda r: True), expected)
+
+
+class AgentTests(unittest.TestCase):
+    def check(self, hours_ago, failed_step=None, **run):
+        created = datetime.fromtimestamp(NOW - hours_ago * 3600, timezone.utc).isoformat()
+        run = {"id": 9, "status": "completed", "conclusion": "failure", "created_at": created, **run}
+        jobs = [{"steps": [{"name": name, "conclusion": "failure" if name == failed_step else "success"}
+                           for name in ("Repair", mod.STOP_STEP)]}]
+        with patch.object(mod, "latest_run", return_value=run), \
+             patch.object(mod, "api", return_value={"jobs": jobs}):
+            mod.check_agent(REPO, NOW, NOW - 48 * 3600, "dev-x", "x")
+
+    def test_agent_is_not_asked_twice(self):
+        with self.assertRaisesRegex(mod.Skip, "already asked"):
+            self.check(1, status="in_progress", conclusion=None)
+        with self.assertRaisesRegex(mod.Skip, "less than a day"):
+            self.check(2, mod.STOP_STEP)
+
+    def test_agent_is_asked_again_after_a_day_a_new_commit_or_an_outage(self):
+        self.check(25, mod.STOP_STEP)
+        self.check(49, mod.STOP_STEP)
+        self.check(2, "Repair")
+        self.check(2, conclusion="success")
+
+    def test_stop_step_exists(self):
+        text = (Path(__file__).resolve().parents[2] / ".github/workflows/repair-app-updates.yml").read_text()
+        self.assertIn(f"- name: {mod.STOP_STEP}\n", text)
 
 
 class GitHistoryTests(unittest.TestCase):
@@ -333,9 +375,10 @@ class GateTests(unittest.TestCase):
         states = {"validate-mcphub.yml": "success", "haos-qemu-mcphub.yml": "missing"}
         with patch.object(mod, "git", return_value=""), \
              patch.object(mod, "api", return_value=[]), \
-             patch.object(mod, "check_history", return_value=NOW - 50 * 3600), \
+             patch.object(mod, "check_history", return_value=NOW - 60), \
              patch.object(mod, "show", side_effect=lambda sha, name: (STABLE if sha == "m" else bumped())[name]), \
              patch.object(mod, "check_release"), \
+             patch.object(mod, "latest_run", return_value=None), \
              patch.object(mod, "ci_state", side_effect=lambda repo, workflow, _: states[workflow]):
             mod.git.side_effect = lambda *a: {
                 ("rev-parse", "origin/main"): "m", ("rev-parse", "origin/dev-mcphub"): "d",

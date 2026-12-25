@@ -92,7 +92,8 @@ class ValidationStateTests(unittest.TestCase):
         self.assertEqual(self.state("in_progress", jobs), "running")
 
     def test_request_merge_cannot_fail_the_run(self):
-        for name in ("validate-mcphub", "validate", "validate-calibre-aio", "validate-inbox-zero"):
+        for name in ("validate-mcphub", "validate", "validate-calibre-aio", "validate-inbox-zero",
+                     "validate-proton-bridge"):
             text = (ROOT / ".github" / "workflows" / f"{name}.yml").read_text(encoding="utf-8")
             job = text.split("\n  request-merge:\n", 1)[1]
             self.assertIn("\n    continue-on-error: true\n", job, name)
