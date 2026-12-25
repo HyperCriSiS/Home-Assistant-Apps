@@ -60,10 +60,11 @@ class ContentTests(unittest.TestCase):
 
 
 class GateTests(unittest.TestCase):
-    def run_gate(self, state, newest=NOW - 49 * 3600, resolved=(fixture.NEW_COMMIT, fixture.NEW_SHA)):
+    def run_gate(self, state, newest=NOW - 49 * 3600, resolved=(fixture.NEW_COMMIT, fixture.NEW_SHA), agent=None):
         with patch.object(mod, "git") as git, \
              patch.object(mod.shared, "check_history", return_value=newest), \
              patch.object(mod, "show", side_effect=lambda sha, name: (STABLE if sha == "m" else bumped())[name]), \
+             patch.object(mod.shared, "latest_run", return_value=agent), \
              patch.object(mod.shared, "check_release"), \
              patch.object(mod.updater, "resolve", return_value=resolved), \
              patch.object(mod, "api", return_value={}), \
@@ -82,9 +83,13 @@ class GateTests(unittest.TestCase):
         self.assertEqual(self.run_gate("success"),
                          {"main_sha": "m", "dev_sha": "d", "upstream": "3.28.0", "action": "promote"})
 
-    def test_soak_of_3_hours(self):
-        with self.assertRaisesRegex(mod.Skip, "3 hours"):
-            self.run_gate("success", newest=NOW - 2.9 * 3600)
+    def test_validated_update_needs_no_waiting_time(self):
+        self.assertEqual(self.run_gate("success", newest=NOW - 60)["action"], "promote")
+
+    def test_stopped_agent_is_not_asked_again_at_once(self):
+        stopped = {"conclusion": "failure", "created_at": "2027-01-15T07:00:00Z"}
+        with self.assertRaisesRegex(mod.Skip, "less than a day"):
+            self.run_gate("success", newest=NOW - 2 * 3600, agent=stopped)
 
     def test_release_must_still_match_github(self):
         with self.assertRaisesRegex(ValueError, "no longer matches"):

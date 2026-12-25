@@ -2,8 +2,9 @@
 """Fail-closed gates for promoting bot-only MCPHub updates from dev-mcphub to main.
 
 Only MCPHub upstream and OpenAI tunnel-client version bumps made by the trusted
-update workflows may be promoted automatically. Anything else on dev-mcphub
-goes to the release agent for review once it has been there 3 hours and validated.
+update workflows may be promoted automatically, as soon as they are validated on
+dev-mcphub. Anything else goes to the release agent for review once it has been
+there 3 hours and validated.
 
 Invoked only by the trusted main-branch workflow. Never execute this helper
 from a pull request checkout in a privileged job.
@@ -24,7 +25,9 @@ DEV, MAIN, RELEASE = "dev-mcphub", "main", "release/mcphub-candidate"
 BOT = "github-actions[bot]"
 HOUR = 3600
 RELEASE_AGE = 0  # a stable upstream or tunnel-client release qualifies at once
-SOAK = 3 * HOUR  # newest update must have been on the development store this long
+SOAK = 3 * HOUR  # manual work must have been on the development store this long
+# Last jobs of the validate-*.yml and HAOS workflows; they start the next step.
+FOLLOW_UP_JOBS = frozenset({"request-merge", "request-release"})
 COOLDOWN = 0  # no minimum distance to the previous stable MCPHub release
 ALLOWED_FILES = frozenset({
     "MCPHub/CHANGELOG.md",
@@ -240,12 +243,27 @@ def latest_run(repository: str, workflow: str, predicate) -> dict | None:
     return max(matching, key=lambda r: r.get("created_at", ""), default=None)
 
 
+def jobs_state(jobs: list[dict]) -> str:
+    """Judge an unfinished run by its real jobs once a follow-up job has started.
+
+    The follow-up job starts the gate that asks, so its run is never completed yet.
+    """
+    started = any(j.get("name") in FOLLOW_UP_JOBS and j.get("status") in {"in_progress", "completed"}
+                  for j in jobs)
+    others = [j for j in jobs if j.get("name") not in FOLLOW_UP_JOBS]
+    if not started or any(j.get("status") != "completed" for j in others):
+        return "running"
+    return "success" if all(j.get("conclusion") in {"success", "skipped"} for j in others) else "failed"
+
+
 def ci_state(repository: str, workflow: str, predicate) -> str:
     selected = latest_run(repository, workflow, predicate)
     if selected is None:
         return "missing"
     if selected.get("status") != "completed":
-        return "running"
+        return jobs_state(
+            api(f"repos/{repository}/actions/runs/{selected['id']}/jobs?per_page=100").get("jobs", [])
+        )
     return "success" if selected.get("conclusion") == "success" else "failed"
 
 
@@ -259,6 +277,16 @@ def validated(sha: str, branch: str):
         and r.get("event") in ("push", "workflow_dispatch")
         and r.get("head_repository", {}).get("full_name") == os.environ.get("GITHUB_REPOSITORY")
     )
+
+
+def check_agent(repository: str, now: float, arrived: float, dev: str, app: str) -> None:
+    """An agent that stopped on this commit is asked again after a day, not hourly."""
+    stopped = latest_run(repository, "repair-app-updates.yml",
+                         lambda r: r.get("display_title") == f"Repair App updates {app}")
+    started = timestamp(stopped["created_at"]) if stopped else 0
+    if (stopped and stopped.get("conclusion") == "failure"
+            and started > arrived and now - started < 24 * HOUR):
+        raise Skip(f"The release agent stopped on {dev} less than a day ago")
 
 
 def review(repository: str, main_sha: str, dev_sha: str, now: float,
@@ -280,13 +308,7 @@ def review(repository: str, main_sha: str, dev_sha: str, now: float,
     arrived = timestamp(selected["created_at"])
     if now - arrived < SOAK:
         raise Skip(f"Newest change has been on {dev} for less than {SOAK // HOUR} hours")
-    # An agent that stopped on this commit is asked again after a day, not hourly.
-    stopped = latest_run(repository, "repair-app-updates.yml",
-                         lambda r: r.get("display_title") == f"Repair App updates {app}")
-    started = timestamp(stopped["created_at"]) if stopped else 0
-    if (stopped and stopped.get("conclusion") == "failure"
-            and started > arrived and now - started < 24 * HOUR):
-        raise Skip(f"The release agent stopped on {dev} less than a day ago")
+    check_agent(repository, now, arrived, dev, app)
     return {**result, "action": "review"}
 
 
@@ -326,8 +348,7 @@ def gate(repository: str, now: float) -> dict[str, str]:
         tag = quote(bumps["tunnel"][1], safe="")
         check_release(api(f"repos/openai/tunnel-client/releases/tags/{tag}"), now, "Tunnel-client release")
 
-    if now - newest < SOAK:
-        raise Skip(f"Newest update has been on dev-mcphub for less than {SOAK // HOUR} hours")
+    check_agent(repository, now, newest, DEV, "mcphub")
     last_stable = float(git(
         "log", "-1", "--first-parent", "--format=%ct", main_sha, "--", "MCPHub/config.yaml"
     ) or 0)

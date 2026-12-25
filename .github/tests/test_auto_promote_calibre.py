@@ -123,10 +123,11 @@ class ContentTests(unittest.TestCase):
 
 
 class GateTests(unittest.TestCase):
-    def run_gate(self, state, newest=NOW - 49 * 3600, changed=None):
+    def run_gate(self, state, newest=NOW - 49 * 3600, changed=None, agent=None):
         with patch.object(mod, "git") as git, \
              patch.object(mod.shared, "check_history", return_value=newest), \
              patch.object(mod, "show", side_effect=lambda sha, name: (STABLE if sha == "m" else bumped())[name]), \
+             patch.object(mod.shared, "latest_run", return_value=agent), \
              patch.object(mod.shared, "check_release") as release, \
              patch.object(mod, "api", return_value={}), \
              patch.object(mod, "ci_state", return_value=state):
@@ -145,9 +146,13 @@ class GateTests(unittest.TestCase):
             self.run_gate("failed")
         self.assertEqual(self.run_gate("success")["action"], "promote")
 
-    def test_soak_of_3_hours(self):
-        with self.assertRaisesRegex(mod.Skip, "3 hours"):
-            self.run_gate("success", newest=NOW - 2.9 * 3600)
+    def test_validated_update_needs_no_waiting_time(self):
+        self.assertEqual(self.run_gate("success", newest=NOW - 60)["action"], "promote")
+
+    def test_stopped_agent_is_not_asked_again_at_once(self):
+        stopped = {"conclusion": "failure", "created_at": "2027-01-15T07:00:00Z"}
+        with self.assertRaisesRegex(mod.Skip, "less than a day"):
+            self.run_gate("success", newest=NOW - 2 * 3600, agent=stopped)
 
     @staticmethod
     def run_at(hours_ago, status="completed", conclusion="success"):

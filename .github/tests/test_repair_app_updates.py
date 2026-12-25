@@ -71,6 +71,29 @@ class RepairWorkflowTests(unittest.TestCase):
             self.assertTrue(all("vars.APP_REPAIR" in line for line in gated))
         self.assertIn('report+="Release due: ${RELEASE_APP}', self.text)
 
+    def test_validated_updates_start_their_release_gate(self):
+        for name, branch, app in (("validate", "dev-trilium", "trilium"),
+                                  ("validate-mcphub", "dev-mcphub", "mcphub"),
+                                  ("validate-calibre-aio", "dev-calibre", "calibre"),
+                                  ("validate-proton-bridge", "dev-proton-bridge", "proton-bridge"),
+                                  ("haos-qemu-mcphub", None, "mcphub")):
+            jobs = yaml.safe_load((WORKFLOWS / f"{name}.yml").read_text())["jobs"]
+            job = jobs["request-release"]
+            with self.subTest(name=name):
+                self.assertNotIn("name", job)  # the gates find the job by its id
+                self.assertIn(f"gh workflow run auto-promote-{app}.yml", job["steps"][0]["run"])
+                self.assertTrue(job["continue-on-error"])
+                self.assertEqual(job["permissions"]["actions"], "write")
+                if branch:
+                    self.assertIn(f"github.ref_name == '{branch}'", job["if"])
+                    self.assertNotIn("cancelled()", job["if"])  # only after a green validation
+        # Inbox Zero follows single commits and keeps its waiting time.
+        self.assertNotIn("request-release", (WORKFLOWS / "validate-inbox-zero.yml").read_text())
+
+    def test_agent_checks_upstream_issues_and_tells_users_what_to_do(self):
+        self.assertIn("search the issues", self.text)
+        self.assertIn("### Upgrade notes", self.text)
+
     def test_agent_accepts_releases_dispatched_by_the_gates(self):
         steps = [step for job in self.workflow["jobs"].values() for step in job.get("steps", [])
                  if "claude-code-action" in step.get("uses", "")]

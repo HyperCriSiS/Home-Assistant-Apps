@@ -200,10 +200,22 @@ class CiTests(unittest.TestCase):
     def test_latest_run_decides(self):
         runs = [
             {"head_sha": "s", "status": "completed", "conclusion": "failure", "created_at": "1"},
-            {"head_sha": "s", "status": "in_progress", "conclusion": None, "created_at": "2"},
+            {"id": 1, "head_sha": "s", "status": "in_progress", "conclusion": None, "created_at": "2"},
         ]
         with patch.object(mod, "api", return_value={"workflow_runs": runs}):
             self.assertEqual(mod.ci_state(REPO, "w", lambda r: True), "running")
+
+    def test_run_that_starts_the_gate_counts_before_it_completes(self):
+        run = {"id": 9, "status": "in_progress", "conclusion": None, "created_at": "1"}
+        done = {"name": "validate", "status": "completed", "conclusion": "success"}
+        request = {"name": "request-release", "status": "in_progress", "conclusion": None}
+        for jobs, expected in (([done, request], "success"),
+                               ([{**done, "conclusion": "failure"}, request], "failed"),
+                               ([{**done, "status": "in_progress"}, request], "running"),
+                               ([done], "running")):
+            with self.subTest(expected=expected), patch.object(mod, "api", side_effect=lambda endpoint: (
+                    {"jobs": jobs} if "/runs/9/jobs" in endpoint else {"workflow_runs": [run]})):
+                self.assertEqual(mod.ci_state(REPO, "w", lambda r: True), expected)
 
 
 class GitHistoryTests(unittest.TestCase):
@@ -333,9 +345,10 @@ class GateTests(unittest.TestCase):
         states = {"validate-mcphub.yml": "success", "haos-qemu-mcphub.yml": "missing"}
         with patch.object(mod, "git", return_value=""), \
              patch.object(mod, "api", return_value=[]), \
-             patch.object(mod, "check_history", return_value=NOW - 50 * 3600), \
+             patch.object(mod, "check_history", return_value=NOW - 60), \
              patch.object(mod, "show", side_effect=lambda sha, name: (STABLE if sha == "m" else bumped())[name]), \
              patch.object(mod, "check_release"), \
+             patch.object(mod, "latest_run", return_value=None), \
              patch.object(mod, "ci_state", side_effect=lambda repo, workflow, _: states[workflow]):
             mod.git.side_effect = lambda *a: {
                 ("rev-parse", "origin/main"): "m", ("rev-parse", "origin/dev-mcphub"): "d",
