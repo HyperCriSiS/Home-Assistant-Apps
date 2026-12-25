@@ -102,6 +102,20 @@ class ManualCommitTests(unittest.TestCase):
         self.commit("chore: update Trilium (#3)", bot=True, when=1_700_000_300)
         self.assertEqual(mod.newest_manual_commit("trilium"), 1_700_000_200)
 
+    def test_a_new_cwa_major_needs_approval_even_from_the_bot(self):
+        def pin(version, when):
+            Path("Calibre AIO").mkdir(exist_ok=True)
+            self.write("Calibre AIO/upstream.json", json.dumps({"cwa": {"version": version}}))
+            self.commit(f"chore(calibre-aio): update CWA to {version}", bot=True, when=when)
+        self.git("switch", "-q", "main")
+        pin("v4.0.8", 1_700_000_050)
+        self.git("switch", "-q", "-c", "dev-calibre")
+        pin("v4.0.9", 1_700_000_100)
+        self.assertIsNone(mod.newest_manual_commit("calibre"))
+        pin("v5.0.0", 1_700_000_200)
+        pin("v5.0.1", 1_700_000_300)
+        self.assertEqual(mod.newest_manual_commit("calibre"), 1_700_000_200)
+
     def test_a_bot_update_before_the_main_sync_does_not_bring_back_released_work(self):
         self.write("feature", "manual\n")
         self.commit("feat(trilium): manual change (#2)", bot=False, when=1_700_000_200)
