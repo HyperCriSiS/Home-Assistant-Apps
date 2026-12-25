@@ -48,10 +48,12 @@ when every gate passes:
 
 A new CWA major version (for example 5.0) is never proposed automatically,
 because it can replace the web interface our adapters and theme build on. The
-update run prints a warning, keeps the pinned CWA release and still updates
-Shelfmark. Adopt the major on a branch with `update --cwa-version vX.Y.Z`
-together with the adapter changes; later releases of that major are automatic
-again. Shelfmark majors are proposed like any other release.
+update run prints a warning, keeps following the pinned CWA major and still
+updates Shelfmark. Adopt the major on a branch with
+`update --component cwa --cwa-version vX.Y.Z` together with the adapter changes;
+later releases of that major are automatic again. The release to `main` waits
+for the owner's approval, whoever committed the update. Shelfmark majors are
+proposed like any other release.
 
 A CWA major and any other change (adapters, Dockerfile, Calibre,
 kepubify or Python pins) stay on the manual release PR (`promote.yml`, app

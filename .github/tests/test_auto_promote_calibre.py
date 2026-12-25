@@ -119,7 +119,6 @@ class ContentTests(unittest.TestCase):
             mod.check_content(STABLE, same)
 
     def test_shelfmark_major_update_is_automatic(self):
-        # A new CWA major never gets here on its own: upstreams.py does not propose it.
         mod.check_content(STABLE, bumped(shelfmark="v2.0.0"))
 
 
@@ -145,6 +144,18 @@ class GateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "validation failed"):
             self.run_gate("failed")
         self.assertEqual(self.run_gate("success")["action"], "promote")
+
+    def test_new_cwa_major_goes_to_the_release_agent(self):
+        major = bumped(cwa="v5.0.0")
+        with patch.object(mod, "git", side_effect=lambda *a: {
+                ("rev-parse", "origin/main"): "m", ("rev-parse", "origin/dev-calibre"): "d",
+                ("diff", "--name-only", "m", "d"): "\n".join(mod.ALLOWED_FILES)}.get(a, "")), \
+             patch.object(mod.shared, "check_history", return_value=NOW - 49 * 3600), \
+             patch.object(mod, "show", side_effect=lambda sha, name: (STABLE if sha == "m" else major)[name]), \
+             patch.object(mod, "api", return_value=[]), \
+             patch.object(mod.shared, "latest_run", side_effect=lambda r, w, p: (
+                 self.run_at(4) if w == mod.WORKFLOW else None)):
+            self.assertEqual(mod.gate(REPO, NOW)["action"], "review")
 
     def test_soak_of_3_hours(self):
         with self.assertRaisesRegex(mod.Skip, "3 hours"):

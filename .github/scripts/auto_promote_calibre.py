@@ -147,6 +147,12 @@ def gate(repository: str, now: float) -> dict[str, str]:
             repository, main_sha, dev_sha,
             sync_subject=SYNC_SUBJECT, allowed=ALLOWED_FILES, titles=UPDATE_TITLES, dev=DEV,
         )
+        released, updated = (
+            upstreams.major(manifest(show(sha, f"{APP}/upstream.json"))["cwa"]["version"])
+            for sha in (main_sha, dev_sha)
+        )
+        if updated > released:
+            raise shared.Manual("a new CWA major version needs the owner's approval")
     except shared.Manual:
         release_pr(repository, dev_sha)  # a held or draft release PR stops the agent too
         return shared.review(repository, main_sha, dev_sha, now, WORKFLOW, DEV, "calibre")
