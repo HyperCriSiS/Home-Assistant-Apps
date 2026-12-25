@@ -13,7 +13,7 @@ upstream release
   -> validate-<app>.yml         full validation of the PR commit      (dispatched)
   -> merge-due-updates.yml      merges the bot PR once validated      (hourly)
   -> sync-dev-store.yml         publishes dev-store for HA testing    (on push)
-  -> auto-promote-<app>.yml     gates the release of dev-<app>        (hourly)
+  -> auto-promote-<app>.yml     gates the release of dev-<app>        (once dev-<app> is validated)
   -> repair-app-updates.yml     release agent tidies the changelog,   (when due)
                                 runs promote.yml and merges to main
   -> sync-dev-bases.yml         merges main back into every dev-*     (on push to main)
@@ -60,8 +60,8 @@ and the development store are still synced.
 | Bot PR merge delay into `dev-<app>` | none, merged once validation passed for the exact HEAD (`DELAY = 0`) | `merge_due_updates.py` `DELAY` |
 | Due-update merge check | hourly, `23 * * * *` | `merge-due-updates.yml` |
 | Minimum upstream release age | none for stable releases (`COMMIT_AGE` 24 hours for Inbox Zero, which follows fork commits) | `auto_promote_*.py` `RELEASE_AGE` |
-| Soak time on `dev-<app>` before release | 3 hours after the newest update reached the branch | `auto_promote_*.py` `SOAK` |
-| Promotion check | hourly, offset per App: `43 * * * *` (MCPHub), `48 * * * *` (Calibre), `53 * * * *` (Trilium), `57 * * * *` (Inbox Zero), `59 * * * *` (Proton Bridge) | `auto-promote-*.yml` |
+| Soak time on `dev-<app>` before release | none for upstream updates: the `request-release` job of the validation starts the promotion check at once; 3 hours for manual work and for every Inbox Zero update | `validate*.yml` `request-release`, `SOAK` in `auto_promote_mcphub.py` and `auto_promote_inbox_zero.py` |
+| Promotion check | after each validated update (Inbox Zero excepted), plus an hourly fallback, offset per App: `43 * * * *` (MCPHub), `48 * * * *` (Calibre), `53 * * * *` (Trilium), `57 * * * *` (Inbox Zero), `59 * * * *` (Proton Bridge) | `auto-promote-*.yml` |
 | Release agent | `repair-app-updates.yml` runs a coding agent for every due release and when an update, validation or promotion run fails or a bot PR is stuck; needs the repository secret `CLAUDE_CODE_OAUTH_TOKEN`; `APP_REPAIR=false` switches it off and restores the built-in merge | `repair-app-updates.yml`, repository secrets and variables |
 | Promotion switch | repository variable `<APP>_AUTO_PROMOTE=true` | repository settings, variables |
 | Pause one PR | label `hold` on the update or release PR | GitHub labels |
@@ -132,7 +132,8 @@ and shape the folder after [APP-STANDARDS.md](APP-STANDARDS.md).
    `BRANCHING.md`.
 3. Add `validate-<app>.yml` with `pull_request`, `push` to `main` and
    `dev-<app>`, and `workflow_dispatch`. The dispatched run is what the merge
-   and release gates look for.
+   and release gates look for. End it with the jobs `request-merge` and
+   `request-release`, which start those gates.
 4. Add `update-<app>.yml`: hourly schedule, checkout of `dev-<app>`, the trusted
    updater taken from `main`, branch name `automation/<app>-<version>`, title
    `chore: update <App> to <version>`, dispatch of the validation, close
@@ -142,7 +143,7 @@ and shape the folder after [APP-STANDARDS.md](APP-STANDARDS.md).
    `.github/tests/test_merge_due_updates.py`.
 6. Add `.github/scripts/auto_promote_<app>.py` reusing the shared helpers from
    `auto_promote_mcphub.py` with `RELEASE_AGE = 0` and
-   `SOAK = 3 * HOUR`, plus `auto-promote-<app>.yml` with
+   its `check_agent()`, plus `auto-promote-<app>.yml` with
    `if: vars.<APP>_AUTO_PROMOTE == 'true' && github.ref == 'refs/heads/main'`,
    the concurrency group `promote-<app>-main` and a cron offset that
    does not collide with the other Apps.

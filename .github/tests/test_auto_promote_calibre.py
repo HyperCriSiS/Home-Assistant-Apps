@@ -123,10 +123,11 @@ class ContentTests(unittest.TestCase):
 
 
 class GateTests(unittest.TestCase):
-    def run_gate(self, state, newest=NOW - 49 * 3600, changed=None):
+    def run_gate(self, state, newest=NOW - 49 * 3600, changed=None, agent=None):
         with patch.object(mod, "git") as git, \
              patch.object(mod.shared, "check_history", return_value=newest), \
              patch.object(mod, "show", side_effect=lambda sha, name: (STABLE if sha == "m" else bumped())[name]), \
+             patch.object(mod.shared, "latest_run", return_value=agent), \
              patch.object(mod.shared, "check_release") as release, \
              patch.object(mod, "api", return_value={}), \
              patch.object(mod, "ci_state", return_value=state):
@@ -157,14 +158,21 @@ class GateTests(unittest.TestCase):
                  self.run_at(4) if w == mod.WORKFLOW else None)):
             self.assertEqual(mod.gate(REPO, NOW)["action"], "review")
 
-    def test_soak_of_3_hours(self):
-        with self.assertRaisesRegex(mod.Skip, "3 hours"):
-            self.run_gate("success", newest=NOW - 2.9 * 3600)
+    def test_validated_update_needs_no_waiting_time(self):
+        self.assertEqual(self.run_gate("success", newest=NOW - 60)["action"], "promote")
+
+    def test_stopped_agent_is_not_asked_again_at_once(self):
+        stopped = {"id": 9, "status": "completed", "conclusion": "failure",
+                   "created_at": "2027-01-15T07:00:00Z"}
+        jobs = {"jobs": [{"steps": [{"name": mod.shared.STOP_STEP, "conclusion": "failure"}]}]}
+        with patch.object(mod.shared, "api", return_value=jobs), \
+             self.assertRaisesRegex(mod.Skip, "less than a day"):
+            self.run_gate("success", newest=NOW - 2 * 3600, agent=stopped)
 
     @staticmethod
     def run_at(hours_ago, status="completed", conclusion="success"):
         created = datetime.fromtimestamp(NOW - hours_ago * 3600, timezone.utc).isoformat()
-        return {"status": status, "conclusion": conclusion, "created_at": created}
+        return {"id": 9, "status": status, "conclusion": conclusion, "created_at": created}
 
     def review(self, validation, agent=None, history=None, prs=()):
         """Manual work: other files changed, or a commit the history check rejects."""
@@ -173,6 +181,8 @@ class GateTests(unittest.TestCase):
         with patch.object(mod, "git") as git, \
              patch.object(mod.shared, "check_history", side_effect=history), \
              patch.object(mod, "api", return_value=list(prs)), \
+             patch.object(mod.shared, "api", return_value={"jobs": [{"steps": [
+                 {"name": mod.shared.STOP_STEP, "conclusion": "failure"}]}]}), \
              patch.object(mod.shared, "latest_run", side_effect=lambda r, w, p: runs[w]):
             git.side_effect = lambda *a: {
                 ("rev-parse", "origin/main"): "m", ("rev-parse", "origin/dev-calibre"): "d",

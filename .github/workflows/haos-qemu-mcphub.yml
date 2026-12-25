@@ -110,3 +110,26 @@ jobs:
           HAOS_PREBUILT_IMAGE: ${{ inputs.prebuilt && 'true' || 'false' }}
           HAOS_STABLE_DIR: ${{ runner.temp }}/stable/MCPHub
         run: bash .github/scripts/haos-qemu-mcphub.sh "$RUNNER_TEMP/source/MCPHub" "$SHA"
+
+  # The release gate needs this test for the dev-mcphub head; a release
+  # candidate or an older commit has nothing to start.
+  request-release:
+    needs: haos
+    if: ${{ github.event_name != 'pull_request' && !inputs.prebuilt }}
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    permissions:
+      actions: write
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SHA: >-
+        ${{ inputs.sha ||
+        (github.event_name == 'workflow_run' && github.event.workflow_run.head_sha) || github.sha }}
+    steps:
+      - name: Start the release gate
+        run: |
+          head="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/dev-mcphub" --jq '.object.sha')"
+          if [[ "$SHA" == "$head" ]]; then
+            gh workflow run auto-promote-mcphub.yml --repo "$GITHUB_REPOSITORY" --ref main
+          fi
