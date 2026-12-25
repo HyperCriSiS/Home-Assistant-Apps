@@ -1,5 +1,11 @@
 # Changelog
 
+## v2026.12.25
+
+### Changed
+
+- Updated Trilium from v0.108.1 to v0.109.0.
+
 ## v2026.12.12
 
 ### Changed
