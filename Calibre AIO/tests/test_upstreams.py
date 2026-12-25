@@ -89,11 +89,53 @@ class UpstreamUpdateTest(unittest.TestCase):
 
     def test_unchanged_pin_skips_the_archive_download(self):
         known = upstreams.load_manifest()['cwa']
-        answers = [io.BytesIO(json.dumps({'tag_name': known['version']}).encode()),
+        answers = [io.BytesIO(json.dumps([{'tag_name': known['version']}]).encode()),
+                   io.BytesIO(json.dumps({'tag_name': known['version']}).encode()),
                    io.BytesIO(json.dumps({'sha': known['commit']}).encode())]
         with patch.object(upstreams, 'request', side_effect=answers) as request:
             self.assertEqual(upstreams.latest('cwa', known), known)
-        self.assertEqual(request.call_count, 2)
+        self.assertEqual(request.call_count, 3)
+
+    @staticmethod
+    def github(cwa, shelfmark='v99.0.0'):
+        """Serve these releases (CWA: newest first), any commit and any archive."""
+        def request(url, github=False):
+            if url.endswith('.tar.gz'):
+                return io.BytesIO(b'archive')
+            if '/commits/' in url:
+                return io.BytesIO(json.dumps({'sha': 'f' * 40}).encode())
+            if '/releases?' in url:
+                return io.BytesIO(json.dumps([{'tag_name': tag, 'prerelease': '-' in tag} for tag in cwa]).encode())
+            tag = url.rsplit('/', 1)[1]
+            return io.BytesIO(json.dumps({'tag_name': shelfmark if tag == 'latest' else tag}).encode())
+        return patch.object(upstreams, 'request', side_effect=request)
+
+    def test_new_cwa_major_waits_for_an_explicit_version(self):
+        known = dict(upstreams.load_manifest()['cwa'], version='v4.0.8', commit='f' * 40)
+        with self.github(['v5.0.0', 'v4.0.8']):
+            self.assertEqual(upstreams.latest('cwa', known), known)
+            self.assertEqual(upstreams.release('cwa', 'v5.0.0', known)['version'], 'v5.0.0')
+
+    def test_updates_of_the_pinned_cwa_major_continue_beside_other_majors(self):
+        known = dict(upstreams.load_manifest()['cwa'], commit='f' * 40)
+        for pinned, releases, expected in (
+                ('v4.0.8', ['v5.0.0', 'v4.0.10', 'v4.0.9', 'v4.0.8'], 'v4.0.10'),
+                ('v4.0.8', ['v4.1.0-rc1', 'v4.0.9'], 'v4.0.9'),
+                ('v5.0.0', ['v4.0.9', 'v5.0.0'], 'v5.0.0'),
+                ('v5.0.0', ['v4.0.9', 'v5.0.1', 'v5.0.0'], 'v5.0.1')):
+            with self.subTest(pinned=pinned, releases=releases), self.github(releases):
+                self.assertEqual(upstreams.latest('cwa', dict(known, version=pinned))['version'], expected)
+
+    def test_new_cwa_major_does_not_block_shelfmark_updates(self):
+        data = upstreams.load_manifest()
+        data['cwa']['commit'] = 'f' * 40
+        (self.root / 'upstream.json').write_text(json.dumps(data))
+        with (self.github(['v99.0.0']), patch.object(upstreams, 'check_chromium'),
+              patch.object(sys, 'argv', ['upstreams', 'update'])):
+            upstreams.main()
+        updated = upstreams.load_manifest()
+        self.assertEqual(updated['cwa'], data['cwa'])
+        self.assertEqual(updated['shelfmark']['version'], 'v99.0.0')
 
     def test_downgrade_is_rejected_without_file_changes(self):
         data = upstreams.load_manifest()
