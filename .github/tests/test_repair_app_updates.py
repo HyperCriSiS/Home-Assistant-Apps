@@ -44,6 +44,14 @@ class RepairWorkflowTests(unittest.TestCase):
         self.assertIn("new storage paths", self.text)
         self.assertNotIn("For a major upstream version", self.text)
 
+    def test_half_done_releases_need_the_same_approval(self):
+        find = self.workflow["jobs"]["find"]["steps"][-1]["run"]
+        self.assertRegex(find, r'"\$\{pending\}" == yes &&\s+'
+                               r'"\$\(python3 \.github/scripts/release_approval\.py "\$\{app\}"\)" == release')
+
+    def test_agent_never_adopts_a_new_cwa_major(self):
+        self.assertIn("Never adopt a new CWA major version", self.text)
+
     def test_manual_work_waits_for_the_owner(self):
         # The workflow, not the agent, decides whether a release may be merged.
         find = self.workflow["jobs"]["find"]["steps"][-1]["run"]
