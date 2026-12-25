@@ -123,7 +123,8 @@ jobs:
                      and all(\$own[]; .author.login == \"github-actions[bot]\")
                      and (\$own[-1].commit.committer.date < \"${cutoff4}\")
                   then \"yes\" else \"no\" end")"
-              if [[ "${pending}" == yes ]]; then
+              if [[ "${pending}" == yes &&
+                    "$(python3 .github/scripts/release_approval.py "${app}")" == release ]]; then
                 report+="Release due: ${app}. Only bot commits are unreleased on dev-${app} and the"
                 report+=" newest is older than 4 hours. Finish the release to main."$'\n'
               fi
