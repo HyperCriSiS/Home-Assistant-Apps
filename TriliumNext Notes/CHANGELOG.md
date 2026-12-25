@@ -6,6 +6,11 @@
 
 - Updated Trilium from v0.108.1 to v0.109.0.
 
+### Upgrade notes
+
+- Trilium v0.109.0 uses a new sync protocol: update the Trilium desktop and mobile apps together with this App, or they stop syncing.
+- The database is migrated on first start and older App versions cannot open it afterwards; restore the backup Home Assistant makes before updating to go back. Everybody signs in once more after the update.
+
 ## v2026.12.12
 
 ### Changed
