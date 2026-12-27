@@ -6,6 +6,7 @@ Home Assistant Apps maintained by HyperCriSiS.
 [![Validate MCPHub](https://github.com/HyperCriSiS/Home-Assistant-Apps/actions/workflows/validate-mcphub.yml/badge.svg?branch=main)](https://github.com/HyperCriSiS/Home-Assistant-Apps/actions/workflows/validate-mcphub.yml)
 [![Validate Calibre AIO](https://github.com/HyperCriSiS/Home-Assistant-Apps/actions/workflows/validate-calibre-aio.yml/badge.svg?branch=main)](https://github.com/HyperCriSiS/Home-Assistant-Apps/actions/workflows/validate-calibre-aio.yml)
 [![Validate Inbox Zero](https://github.com/HyperCriSiS/Home-Assistant-Apps/actions/workflows/validate-inbox-zero.yml/badge.svg?branch=main)](https://github.com/HyperCriSiS/Home-Assistant-Apps/actions/workflows/validate-inbox-zero.yml)
+[![Validate Proton Bridge](https://github.com/HyperCriSiS/Home-Assistant-Apps/actions/workflows/validate-proton-bridge.yml/badge.svg?branch=main)](https://github.com/HyperCriSiS/Home-Assistant-Apps/actions/workflows/validate-proton-bridge.yml)
 
 ## 📦 Install the repository
 
