@@ -1,5 +1,21 @@
 [
   {
+    "revision": 406,
+    "version": "v2026.12.30-dev.406",
+    "source_sha": "6dc19f5431ee470ba545033562a99b260727f974",
+    "baseline": false,
+    "commits": [
+      {
+        "sha": "81b9cd9d6c575700a589998763499e3a18776e44",
+        "subject": "release(mcphub): validated candidate (#376)"
+      },
+      {
+        "sha": "f167a315b5f780f22bd14c90185e31865a0d457a",
+        "subject": "docs(mcphub): add upgrade note for MCPHub 1.4.4 STDIO probing (#375)"
+      }
+    ]
+  },
+  {
     "revision": 405,
     "version": "v2026.12.30-dev.405",
     "source_sha": "ffeff52614a6226cc8abd6476f18022f95159008",
