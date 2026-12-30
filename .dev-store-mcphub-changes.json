@@ -1,5 +1,21 @@
 [
   {
+    "revision": 405,
+    "version": "v2026.12.30-dev.405",
+    "source_sha": "ffeff52614a6226cc8abd6476f18022f95159008",
+    "baseline": false,
+    "commits": [
+      {
+        "sha": "ffeff52614a6226cc8abd6476f18022f95159008",
+        "subject": "chore(mcphub): update upstream to 1.4.4 (#374)"
+      },
+      {
+        "sha": "185a0e1781b337ad4fb29a30344e5b489283f2b6",
+        "subject": "release(mcphub): validated candidate (#373)"
+      }
+    ]
+  },
+  {
     "revision": 402,
     "version": "v2026.12.28-dev.402",
     "source_sha": "9d10b6ad40e77fab9802d7df46da8827ee56ce6d",
