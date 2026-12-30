@@ -1,5 +1,15 @@
 # Changelog
 
+## v2026.12.30
+
+### Changed
+
+- Updated MCPHub from 1.4.3 to 1.4.4.
+
+### Upgrade notes
+
+- MCPHub now starts a short probe process before each STDIO server session, also for existing servers. Set `protocolNegotiation: "legacy"` on commands that must run only once per connection.
+
 ## v2026.12.28
 
 ### Changed
