@@ -1,5 +1,11 @@
 # Changelog
 
+## v2027.01.01
+
+### Changed
+
+- Update Shelfmark to v1.9.2.
+
 ## v2026.12.24
 
 ### Changed
