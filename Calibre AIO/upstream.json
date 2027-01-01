@@ -7,9 +7,9 @@
   },
   "shelfmark": {
     "repository": "calibrain/shelfmark",
-    "version": "v1.9.1",
-    "commit": "56a553b8eca7df81037214946cfd41bc1eb71eef",
-    "sha256": "5d52517f686f7014b07b3061286b1da360e63fd321cca0887b7d6505922f5f26"
+    "version": "v1.9.2",
+    "commit": "cfccae30f1148ec67f9e2b344978eace06e729cd",
+    "sha256": "18b9cb13117ca3465b8d11ecbb03e92f669a6e5432616398fa886bca50c8fb09"
   },
   "calibre": "9.1.0",
   "kepubify": "v4.0.4",
