@@ -6,6 +6,10 @@
 
 - Update Shelfmark to v1.9.2.
 
+### Upgrade notes
+
+- Shelfmark now turns Anna's Archive off after the update, even when mirrors were set up. To use it again, turn on Use Anna's Archive under Settings > Mirrors in Shelfmark.
+
 ## v2026.12.24
 
 ### Changed
